@@ -13,6 +13,7 @@ import Timesheets from './components/Timesheet';
 import Reports from './components/Report';
 import Customers from './components/Customer';
 import EmployeeTimesheet from './components/employeeTimesheet';
+import CustomMail from './components/Mail';
  
 const theme = createTheme({
   palette: {
@@ -68,6 +69,7 @@ function AppRoutes() {
         <Route path="/empsheet" element={<EmployeeTimesheet />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/customers" element={<Customers />} />
+        {/* <Route path="/mail" element={<CustomMail />} /> */}
         <Route path="*" element={<Navigate to="/dashboard" />} />
       </Routes>
     </Layout>

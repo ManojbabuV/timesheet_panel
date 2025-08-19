@@ -1,1877 +1,235 @@
-// import React, { useState, useEffect } from 'react';
-// import {
-//   Box,
-//   Card,
-//   CardContent,
-//   Typography,
-//   Button,
-//   TextField,
-//   Dialog,
-//   DialogTitle,
-//   DialogContent,
-//   DialogActions,
-//   Grid,
-//   Chip,
-//   Table,
-//   TableBody,
-//   TableCell,
-//   TableContainer,
-//   TableHead,
-//   TableRow,
-//   Paper,
-//   TablePagination,
-//   Alert,
-//   MenuItem,
-//   FormControl,
-//   InputLabel,
-//   Select,
-//   IconButton,
-//   Autocomplete,
-//   Tooltip,
-//   CircularProgress,
-//   Snackbar,
-//   Menu,
-//   ListItemIcon,
-//   ListItemText,
-//   Divider,
-//   Stack,
-//   Badge,
-//   InputAdornment,
-//   List,
-//   ListItem,
-// } from '@mui/material'
-// import {
-//   Add,
-//   Search,
-//   FilterList,
-//   Clear,
-//   FileDownload,
-//   Visibility,
-//   Edit,
-//   Delete,
-//   Work,
-//   MoreVert,
-//   History,
-//   Assignment,
-//   Schedule,
-//   AttachMoney,
-//   People,
-//   Close,
-//   Code,
-//   CreateNewFolder,
-//   Archive,
-// } from '@mui/icons-material';
-// import axios from 'axios';
-// import { useAuth } from '../context/AuthContext';
-
-// const Projects = () => {
-//   const [projects, setProjects] = useState([]);
-//   const [customers, setCustomers] = useState([]);
-//   const [employees, setEmployees] = useState([]);
-//   const [users, setUsers] = useState([]);
-//   const [filteredProjects, setFilteredProjects] = useState([]);
-//   const [searchTerm, setSearchTerm] = useState('');
-//   const [openDialog, setOpenDialog] = useState(false);
-//   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
-//   const [openHistoryDialog, setOpenHistoryDialog] = useState(false);
-//   const [openViewDialog, setOpenViewDialog] = useState(false);
-//   const [editingProject, setEditingProject] = useState(null);
-//   const [deletingProject, setDeletingProject] = useState(null);
-//   const [projectHistory, setProjectHistory] = useState({ codeHistory: [], recordTracking: [] });
-//   const [page, setPage] = useState(0);
-//   const [rowsPerPage, setRowsPerPage] = useState(10);
-//   const [loading, setLoading] = useState(false);
-//   const [error, setError] = useState('');
-//   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
-//   const [anchorEl, setAnchorEl] = useState(null);
-//   const [selectedProject, setSelectedProject] = useState(null);
-//   const [generatedJobCode, setGeneratedJobCode] = useState('');
-//   const [previousCodes, setPreviousCodes] = useState([]);
-//   const [isJobCodeEditable, setIsJobCodeEditable] = useState(false);
-//   const [existingProjects, setExistingProjects] = useState([]);
-//   const [selectedExistingProject, setSelectedExistingProject] = useState(null);
-//   const [isManualJobName, setIsManualJobName] = useState(false); // New state for manual input mode
-//   const [openFilterDialog, setOpenFilterDialog] = useState(false);
-//   const [filters, setFilters] = useState({
-//     status: '',
-//     customer: ''
-//   });
-//   const { user } = useAuth();
-  
-//   const [formData, setFormData] = useState({
-//     job_name: '',
-//     customer_id: '',
-//     p_manager_id: '',
-//     p_assigned_emp: [],
-//     p_total_cost: 0,
-//     p_total_hours: 0,
-//     status: 'Open',
-//     job_code: '', 
-//   });
-
-//   useEffect(() => {
-//     fetchProjects();
-//     fetchCustomers();
-//     fetchEmployees();
-//     fetchUsers();
-//   }, []);
-
-//   useEffect(() => {
-//     let filtered = projects.filter(project =>
-//       project.job_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-//       project.cust_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-//       (project.pro_code?.code || '').toLowerCase().includes(searchTerm.toLowerCase())
-//     );
-//     // Apply status filter
-//     if (filters.status) {
-//       filtered = filtered.filter(project => project.status === filters.status);
-//     }
-//     // Apply customer filter
-//     if (filters.customer) {
-//       filtered = filtered.filter(project => String(project.customer_id) === String(filters.customer));
-//     }
-//     setFilteredProjects(filtered);
-//   }, [projects, searchTerm, filters]);
-
-//   // Fetch existing projects for job name suggestions
-//   useEffect(() => {
-//     if (formData.job_name && formData.job_name.length >= 2 && !isManualJobName) {
-//       fetchExistingProjects(formData.job_name);
-//     } else {
-//       setExistingProjects([]);
-//       setSelectedExistingProject(null);
-//     }
-//   }, [formData.job_name, isManualJobName]);
-
-//   // Auto-generate job code when customer is selected
-//   useEffect(() => {
-//     if (formData.customer_id && formData.job_name && !editingProject && !isJobCodeEditable && !selectedExistingProject) {
-//       generateJobCode(formData.customer_id, formData.job_name);
-//     }
-//   }, [formData.customer_id, formData.job_name, editingProject, isJobCodeEditable, selectedExistingProject]);
-
-//   // Fetch previous codes when customer/job name changes
-//   useEffect(() => {
-//     if (formData.customer_id && formData.job_name.trim() && !selectedExistingProject) {
-//       fetchPreviousCodes(formData.customer_id, formData.job_name.trim());
-//     } else {
-//       setPreviousCodes([]);
-//     }
-//   }, [formData.customer_id, formData.job_name, selectedExistingProject]);
-
-//   const fetchProjects = async () => {
-//     setLoading(true);
-//     try {
-//       const { data } = await axios.get(
-//         'https://25770bzk-5006.inc1.devtunnels.ms/api/projects'
-//       );
-//       setProjects(Array.isArray(data) ? data : []);
-//     } catch (err) {
-//       const message = err.response?.data?.error || 'Failed to fetch projects';
-//       showSnackbar(message, 'error');
-//       console.error('Error fetching projects:', err);
-//       setProjects([]);
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
-
-//   const fetchExistingProjects = async (jobNameQuery) => {
-//     try {
-//       const response = await axios.get(`https://25770bzk-5006.inc1.devtunnels.ms/api/projects/search-by-name?q=${encodeURIComponent(jobNameQuery)}`);
-//       setExistingProjects(response.data || []);
-//     } catch (error) {
-//       console.error('Error fetching existing projects:', error);
-//       setExistingProjects([]);
-//     }
-//   };
-
-//   const generateJobCode = async (customerId, jobName) => {
-//     if (!customerId || !jobName.trim()) {
-//       setGeneratedJobCode('');
-//       return;
-//     }
-
-//     try {
-//       const response = await axios.post('https://25770bzk-5006.inc1.devtunnels.ms/api/projects/generate-code', {
-//         customer_id: customerId,
-//         job_name: jobName.trim()
-//       });
-//       setGeneratedJobCode(response.data.code);
-//       setFormData(prev => ({ ...prev, job_code: response.data.code }));
-//     } catch (error) {
-//       console.error('Error generating job code:', error);
-//       setGeneratedJobCode('Auto-generated on save');
-//       setFormData(prev => ({ ...prev, job_code: '' }));
-//     }
-//   };
-
-//   const fetchPreviousCodes = async (customerId, jobName) => {
-//     try {
-//       const response = await axios.post('https://25770bzk-5006.inc1.devtunnels.ms/api/projects/previous-codes', {
-//         customer_id: customerId,
-//         job_name: jobName
-//       });
-//       setPreviousCodes(response.data.codes || []);
-//     } catch (error) {
-//       console.error('Error fetching previous codes:', error);
-//       setPreviousCodes([]);
-//     }
-//   };
-
-//   const checkDuplicateProject = async (customerId, jobName) => {
-//     try {
-//       const response = await axios.post('https://25770bzk-5006.inc1.devtunnels.ms/api/projects/check-duplicate', {
-//         customer_id: customerId,
-//         job_name: jobName.trim()
-//       });
-//       return response.data.exists;
-//     } catch (error) {
-//       console.error('Error checking duplicate:', error);
-//       return false;
-//     }
-//   };
-
-//   const fetchCustomers = async () => {
-//     try {
-//       const response = await axios.get('https://25770bzk-5006.inc1.devtunnels.ms/api/customers');
-//       setCustomers(response.data);
-//     } catch (error) {
-//       console.error('Error fetching customers:', error);
-//     }
-//   };
-
-//   const fetchEmployees = async () => {
-//     try {
-//       const response = await axios.get('https://25770bzk-5006.inc1.devtunnels.ms/api/employees');
-//       setEmployees(response.data);
-//     } catch (error) {
-//       console.error('Error fetching employees:', error);
-//     }
-//   };
-
-//   const fetchUsers = async () => {
-//     try {
-//       const response = await axios.get('https://25770bzk-5006.inc1.devtunnels.ms/api/users');
-//       setUsers(response.data.filter(u => u.user_role === 'Principal'));
-//     } catch (error) {
-//       console.error('Error fetching users:', error);
-//     }
-//   };
-
-//   const fetchProjectHistory = async (projectId) => {
-//     try {
-//       const response = await axios.get(`https://25770bzk-5006.inc1.devtunnels.ms/api/projects/${projectId}/history`);
-//       setProjectHistory(response.data);
-//     } catch (error) {
-//       showSnackbar('Failed to fetch project history', 'error');
-//     }
-//   };
-
-//   const showSnackbar = (message, severity = 'success') => {
-//     setSnackbar({ open: true, message, severity });
-//   };
-
-//   const handleSubmit = async (e) => {
-//     e.preventDefault();
-//     try {
-//       setLoading(true);
-//       setError('');
-
-//       // Clone and clean form data
-//       const cleanedFormData = { ...formData };
-
-//       // Ensure p_manager_id is null if empty string
-//       if (cleanedFormData.p_manager_id === '') {
-//         cleanedFormData.p_manager_id = null;
-//       }
-
-//       // Clean whitespace from job_name
-//       cleanedFormData.job_name = cleanedFormData.job_name?.trim();
-
-//       // Use custom job code if provided, otherwise use generated
-//       if (!cleanedFormData.job_code && !isJobCodeEditable) {
-//         cleanedFormData.job_code = generatedJobCode;
-//       }
-
-//       // Check for duplicate project if creating new
-//       if (!editingProject) {
-//         const isDuplicate = await checkDuplicateProject(
-//           cleanedFormData.customer_id,
-//           cleanedFormData.job_name
-//         );
-
-//         if (isDuplicate) {
-//           setError('A project with this name already exists for the selected customer');
-//           return;
-//         }
-//       }
-
-//       if (editingProject) {
-//         await axios.put(
-//           `https://25770bzk-5006.inc1.devtunnels.ms/api/projects/${editingProject.project_id}`,
-//           cleanedFormData
-//         );
-//         showSnackbar('Project updated successfully');
-//       } else {
-//         await axios.post(
-//           'https://25770bzk-5006.inc1.devtunnels.ms/api/projects',
-//           cleanedFormData
-//         );
-//         showSnackbar('Project created successfully');
-//       }
-
-//       setOpenDialog(false);
-//       setEditingProject(null);
-//       resetForm();
-//       fetchProjects();
-//     } catch (error) {
-//       setError(error.response?.data?.error || 'Failed to save project');
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
-
-//   const handleDelete = async () => {
-//     if (!deletingProject) return;
-
-//     try {
-//       setLoading(true);
-//       await axios.delete(`https://25770bzk-5006.inc1.devtunnels.ms/api/projects/${deletingProject.project_id}`);
-//       showSnackbar('Project deleted successfully');
-//       setOpenDeleteDialog(false);
-//       setDeletingProject(null);
-//       fetchProjects();
-//     } catch (error) {
-//       // If deletion is blocked due to timesheets, offer to archive
-//       if (error.response && error.response.data && error.response.data.error &&
-//           error.response.data.error.includes('archive')) {
-//         showSnackbar('Project has timesheets. Archiving instead...', 'warning');
-//         await handleArchive(deletingProject);
-//         setOpenDeleteDialog(false);
-//         setDeletingProject(null);
-//       } else if (error.response && error.response.data && error.response.data.error) {
-//         showSnackbar(error.response.data.error, 'error');
-//       } else {
-//         showSnackbar('Failed to delete project', 'error');
-//       }
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
-
-//   // Archive handler: set status to Archived
-//   const handleArchive = async (project) => {
-//     if (!project) return;
-//     try {
-//       setLoading(true);
-//       await axios.put(`https://25770bzk-5006.inc1.devtunnels.ms/api/projects/${project.project_id}`, {
-//         ...project,
-//         status: 'Archived'
-//       });
-//       showSnackbar('Project archived successfully', 'info');
-//       fetchProjects();
-//     } catch (error) {
-//       showSnackbar('Failed to archive project', 'error');
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
-
-//   const handleEdit = (project) => {
-//     setEditingProject(project);
-//     setFormData({
-//       job_name: project.job_name || '',
-//       customer_id: project.customer_id || '',
-//       p_manager_id: project.p_manager_id || '',
-//       p_assigned_emp: project.p_assigned_emp || [],
-//       p_total_cost: project.p_total_cost || 0,
-//       p_total_hours: project.p_total_hours || 0,
-//       status: project.status || 'Open',
-//       job_code: project.pro_code?.code || '',
-//     });
-//     setGeneratedJobCode(project.pro_code?.code || '');
-//     setIsJobCodeEditable(true); // Allow editing existing job code
-//     setIsManualJobName(true); // Set manual mode when editing
-//     setOpenDialog(true);
-//     handleMenuClose();
-//   };
-
-//   const handleHistory = async (project) => {
-//     setSelectedProject(project); 
-//     await fetchProjectHistory(project.project_id);
-//     setOpenHistoryDialog(true);
-//     handleMenuClose();
-//   };
-
-//   const handleDeleteClick = (project) => {
-//     setDeletingProject(project);
-//     setOpenDeleteDialog(true);
-//     handleMenuClose();
-//   };
-
-//   const handleExistingProjectSelect = (project) => {
-//     setSelectedExistingProject(project);
-//     setFormData({
-//       ...formData,
-//       job_name: project.job_name,
-//       customer_id: project.customer_id,
-//       job_code: project.pro_code?.code || ''
-//     });
-//     setGeneratedJobCode(project.pro_code?.code || '');
-//     setIsJobCodeEditable(true);
-//     setIsManualJobName(false);
-//   };
-
-//   const handleJobNameChange = (event, newValue, reason) => {
-//     if (reason === 'input') {
-//       // User is typing
-//       setFormData({ ...formData, job_name: newValue });
-//       setSelectedExistingProject(null);
-//     } else if (reason === 'selectOption') {
-//       // User selected an option
-//       handleExistingProjectSelect(newValue);
-//     } else if (reason === 'clear') {
-//       // User cleared the field
-//       setFormData({ ...formData, job_name: '' });
-//       setSelectedExistingProject(null);
-//       setIsManualJobName(false);
-//     }
-//   };
-
-//   const toggleManualMode = () => {
-//     setIsManualJobName(true);
-//     setExistingProjects([]);
-//     setSelectedExistingProject(null);
-//   };
-
-//   const resetForm = () => {
-//     setFormData({
-//       job_name: '',
-//       customer_id: '',
-//       p_manager_id: '',
-//       p_assigned_emp: [],
-//       p_total_cost: 0,
-//       p_total_hours: 0,
-//       status: 'Open',
-//       job_code: '',
-//     });
-//     setGeneratedJobCode('');
-//     setPreviousCodes([]);
-//     setIsJobCodeEditable(false);
-//     setExistingProjects([]);
-//     setSelectedExistingProject(null);
-//     setIsManualJobName(false);
-//   };
-
-//   const handleCloseDialog = () => {
-//     setOpenDialog(false);
-//     setEditingProject(null);
-//     setError('');
-//     resetForm();
-//   };
-
-//   const handleView = (project) => {
-//     setSelectedProject(project);
-//     setOpenViewDialog(true);
-//     handleMenuClose();
-//   };
-
-//   const handleCloseView = () => {
-//     setOpenViewDialog(false);
-//     setSelectedProject(null);
-//   };
-
-//   const handleMenuClick = (event, project) => {
-//     setAnchorEl(event.currentTarget);
-//     setSelectedProject(project);
-//   };
-
-//   const handleMenuClose = () => {
-//     setAnchorEl(null);
-//     // Do not clear selectedProject here, so the View dialog can show the correct data
-//   };
-
-//   const getStatusColor = (status) => {
-//     switch (status) {
-//       case 'Open': return 'primary';
-//       case 'In-progress': return 'warning';
-//       case 'Completed': return 'success';
-//       default: return 'default';
-//     }
-//   };
-
-//   const handleEmployeeAssignment = (selectedEmployees) => {
-//     const assignedEmp = selectedEmployees.map(emp => ({
-//       employeeId: emp.employee_id,
-//       employeeName: emp.emp_name,
-//       perHourCharge: emp.per_hours || 0,
-//       hours: 0,
-//       empAmount: 0,
-//     }));
-//     setFormData({ ...formData, p_assigned_emp: assignedEmp });
-//   };
-
-//   const updateEmployeeHours = (index, hours) => {
-//     const updatedEmp = [...formData.p_assigned_emp];
-//     updatedEmp[index].hours = parseFloat(hours) || 0;
-//     updatedEmp[index].empAmount = updatedEmp[index].perHourCharge * updatedEmp[index].hours;
-    
-//     const totalCost = updatedEmp.reduce((sum, emp) => sum + emp.empAmount, 0);
-//     const totalHours = updatedEmp.reduce((sum, emp) => sum + emp.hours, 0);
-    
-//     setFormData({ 
-//       ...formData, 
-//       p_assigned_emp: updatedEmp,
-//       p_total_cost: totalCost,
-//       p_total_hours: totalHours,
-//     });
-//   };
-
-//   const exportToCSV = () => {
-//     const csvData = filteredProjects.map(project => ({
-//       'Job Name': project.job_name,
-//       'Job Code': project.pro_code?.code || 'N/A',
-//       'Customer': project.cust_name || 'N/A',
-//       'Status': project.status,
-//       'Total Cost': project.p_total_cost || 0,
-//       'Total Hours': project.p_total_hours || 0,
-//       'Assigned Employees': Array.isArray(project.p_assigned_emp) ? project.p_assigned_emp.length : 0,
-//     }));
-
-//     const csvContent = [
-//       Object.keys(csvData[0]).join(','),
-//       ...csvData.map(row => Object.values(row).join(','))
-//     ].join('\n');
-
-//     const blob = new Blob([csvContent], { type: 'text/csv' });
-//     const url = window.URL.createObjectURL(blob);
-//     const a = document.createElement('a');
-//     a.href = url;
-//     a.download = 'projects.csv';
-//     a.click();
-//     window.URL.revokeObjectURL(url);
-//   };
-
-//   const clearFilters = () => {
-//     setFilters({ status: '', customer: '' });
-//     setSearchTerm('');
-//     setFilteredProjects(projects); // Reset filtered list
-//   };
-
-//   const canEdit = user?.role === 'Admin' || user?.role === 'Principal';
-//   const canCreate = user?.role === 'Admin';
-//   const canDelete = user?.role === 'Admin';
-
-//   return (
-//     <Box>   
-//       {/* Action Bar */}
-//       <Card sx={{ mb: 3 }}>
-//         <CardContent>
-//           <Grid container spacing={2} alignItems="center">
-//             <Grid item xs={12} md={4}>
-//               <TextField
-//                 fullWidth
-//                 placeholder="Search projects..."
-//                 value={searchTerm}
-//                 onChange={(e) => setSearchTerm(e.target.value)}
-//                 InputProps={{
-//                   startAdornment: <Search sx={{ mr: 1, color: 'text.secondary' }} />,
-//                 }}
-//               />
-//             </Grid>
-//             <Grid item xs={12} md={8}>
-//               <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-//                 <Button 
-//                   startIcon={<FilterList />} 
-//                   variant="outlined"
-//                   onClick={() => setOpenFilterDialog(true)}
-//                 >
-//                   FILTERS
-//                   {(filters.status || filters.customer) && (
-//                     <>
-//                       {filters.status && <Chip label={filters.status} size="small" sx={{ ml: 1 }} />}
-//                       {filters.customer && <Chip label={(() => {
-//                         const c = customers.find(cu => String(cu.customer_id) === String(filters.customer));
-//                         return c ? c.cust_name : filters.customer;
-//                       })()} size="small" sx={{ ml: 1 }} />}
-//                     </>
-//                   )}
-//                 </Button>
-//                 <Button 
-//                   startIcon={<Clear />} 
-//                   variant="outlined"
-//                   onClick={clearFilters}
-//                 >
-//                   CLEAR
-//                 </Button>
-//                 <Button 
-//                   startIcon={<FileDownload />} 
-//                   variant="outlined"
-//                   onClick={exportToCSV}
-//                 >
-//                   EXPORT CSV
-//                 </Button>
-//                 {canCreate && (
-//                   <Button
-//                     startIcon={<Add />}
-//                     variant="contained"
-//                     onClick={() => setOpenDialog(true)}
-//                   >
-//                     ADD PROJECT
-//                   </Button>
-//                 )}
-//               </Box>
-//             </Grid>
-//           </Grid>
-
-//           {/* Filter Dialog */}
-//           <Dialog open={openFilterDialog} onClose={() => setOpenFilterDialog(false)} maxWidth="xs" fullWidth>
-//             <DialogTitle>Filter Projects</DialogTitle>
-//             <DialogContent dividers>
-//               <Grid container spacing={2}>
-//                 <Grid item xs={12}>
-//                   <FormControl fullWidth size="small">
-//                     <InputLabel>Status</InputLabel>
-//                     <Select
-//                       value={filters.status}
-//                       onChange={e => setFilters(f => ({ ...f, status: e.target.value }))}
-//                       label="Status"
-//                     >
-//                       <MenuItem value="">All Statuses</MenuItem>
-//                       <MenuItem value="Open">Open</MenuItem>
-//                       <MenuItem value="In-progress">In Progress</MenuItem>
-//                       <MenuItem value="Completed">Completed</MenuItem>
-//                     </Select>
-//                   </FormControl>
-//                 </Grid>
-//                 <Grid item xs={12}>
-//                   <FormControl fullWidth size="small">
-//                     <InputLabel>Customer</InputLabel>
-//                     <Select
-//                       value={filters.customer}
-//                       onChange={e => setFilters(f => ({ ...f, customer: e.target.value }))}
-//                       label="Customer"
-//                     >
-//                       <MenuItem value="">All Customers</MenuItem>
-//                       {customers.map((customer) => (
-//                         <MenuItem key={customer.customer_id} value={customer.customer_id}>
-//                           {customer.cust_name}
-//                         </MenuItem>
-//                       ))}
-//                     </Select>
-//                   </FormControl>
-//                 </Grid>
-//               </Grid>
-//             </DialogContent>
-//             <DialogActions>
-//               <Button onClick={() => setOpenFilterDialog(false)}>Close</Button>
-//               <Button onClick={() => { setFilters({ status: '', customer: '' }); setOpenFilterDialog(false); }}>Clear</Button>
-//             </DialogActions>
-//           </Dialog>
-//         </CardContent>
-//       </Card>
-
-//       {/* Project Stats */}
-//       <Grid container spacing={2} sx={{ mb: 3 }}>
-//         <Grid item xs={12} sm={6} md={3}>
-//           <Card>
-//             <CardContent>
-//               <Stack direction="row" alignItems="center" spacing={2}>
-//                 <Work color="primary" />
-//                 <Box>
-//                   <Typography variant="h6">{projects.length}</Typography>
-//                   <Typography variant="body2" color="text.secondary">
-//                     Total Projects
-//                   </Typography>
-//                 </Box>
-//               </Stack>
-//             </CardContent>
-//           </Card>
-//         </Grid>
-//         <Grid item xs={12} sm={6} md={3}>
-//           <Card>
-//             <CardContent>
-//               <Stack direction="row" alignItems="center" spacing={2}>
-//                 <Schedule color="warning" />
-//                 <Box>
-//                   <Typography variant="h6">
-//                     {projects.filter(p => p.status === 'In-progress').length}
-//                   </Typography>
-//                   <Typography variant="body2" color="text.secondary">
-//                     In Progress
-//                   </Typography>
-//                 </Box>
-//               </Stack>
-//             </CardContent>
-//           </Card>
-//         </Grid>
-//         <Grid item xs={12} sm={6} md={3}>
-//           <Card>
-//             <CardContent>
-//               <Stack direction="row" alignItems="center" spacing={2}>
-//                 <Assignment color="success" />
-//                 <Box>
-//                   <Typography variant="h6">
-//                     {projects.filter(p => p.status === 'Completed').length}
-//                   </Typography>
-//                   <Typography variant="body2" color="text.secondary">
-//                     Completed
-//                   </Typography>
-//                 </Box>
-//               </Stack>
-//             </CardContent>
-//           </Card>
-//         </Grid>
-//         <Grid item xs={12} sm={6} md={3}>
-//           <Card>
-//             <CardContent>
-//               <Stack direction="row" alignItems="center" spacing={2}>
-//                 <AttachMoney color="info" />
-//                 <Box>
-//                   <Typography variant="h6">
-//                     {'$' +
-//                       (projects && Array.isArray(projects)
-//                         ? projects
-//                             .reduce(
-//                               (sum, p) =>
-//                                 sum + (parseFloat(p.p_total_cost) || 0),
-//                               0
-//                             )
-//                             .toFixed(0)
-//                         : '0')}
-//                   </Typography>
-//                   <Typography variant="body2" color="text.secondary">
-//                     Total Value
-//                   </Typography>
-//                 </Box>
-//               </Stack>
-//             </CardContent>
-//           </Card>
-//         </Grid>
-//       </Grid>
-
-//       {/* Project Count */}
-//       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-//         Showing {filteredProjects.length} of {projects.length} projects
-//       </Typography>
-
-//       {/* Projects Table */}
-//       <Card>
-//         <TableContainer>
-//           <Table component={Paper} sx={{ maxHeight: 400, overflowY: 'auto' }}>
-//             <TableHead>
-//               <TableRow>
-//                 <TableCell>Job name</TableCell>
-//                 <TableCell>Job Code</TableCell>
-//                 <TableCell>Customer</TableCell>
-//                 <TableCell>Status</TableCell>
-//                 <TableCell>Total Cost</TableCell>
-//                 <TableCell>Total Hours</TableCell>
-//                 <TableCell>Employees</TableCell>
-//                 <TableCell>Actions</TableCell>
-//               </TableRow>
-//             </TableHead>
-//             <TableBody>
-//               {loading ? (
-//                 <TableRow>
-//                   <TableCell colSpan={8} align="center">
-//                     <CircularProgress />
-//                   </TableCell>
-//                 </TableRow>
-//               ) : filteredProjects.length === 0 ? (
-//                 <TableRow>
-//                   <TableCell colSpan={8} align="center">
-//                     <Typography variant="body2" color="text.secondary">
-//                       No projects found
-//                     </Typography>
-//                   </TableCell>
-//                 </TableRow>
-//               ) : (
-//                 filteredProjects
-//                   .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
-//                   .map((project) => (
-//                     <TableRow key={project.project_id} hover>
-//                       <TableCell>
-//                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-//                           <Work color="primary" />
-//                           <Box>
-//                             <Typography variant="body2" fontWeight="medium">
-//                               {project.job_name}
-//                             </Typography>
-//                             <Typography variant="caption" color="text.secondary">
-//                               Created {new Date(project.cdt).toLocaleDateString()}
-//                             </Typography>
-//                           </Box>
-//                         </Box>
-//                       </TableCell>
-//                       <TableCell>
-//                         <Chip
-//                           label={project.pro_code?.code || 'N/A'}
-//                           size="small"
-//                           variant="outlined"
-//                         />
-//                       </TableCell>
-//                       <TableCell>{project.cust_name || 'N/A'}</TableCell>
-//                       <TableCell>
-//                         <Chip
-//                           label={project.status}
-//                           color={getStatusColor(project.status)}
-//                           size="small"
-//                         />
-//                       </TableCell>
-//                       <TableCell>
-//                         <Typography  variant="body2" fontWeight="medium">
-//                           ${project.p_total_cost}
-//                         </Typography>
-//                       </TableCell>
-//                       <TableCell>
-//                         <Typography variant="body2">
-//                           {project.p_total_hours || 0}h
-//                         </Typography>
-//                       </TableCell>
-//                       <TableCell>
-//                         <Badge 
-//                           badgeContent={Array.isArray(project.p_assigned_emp) ? project.p_assigned_emp.length : 0}
-//                           color="primary"
-//                         >
-//                           <People />
-//                         </Badge>
-//                       </TableCell>
-//                       <TableCell>
-//                         <IconButton
-//                           size="small"
-//                           onClick={(e) => handleMenuClick(e, project)}
-//                         >
-//                           <MoreVert />
-//                         </IconButton>
-//                       </TableCell>
-//                     </TableRow>
-//                   ))
-//               )}
-//             </TableBody>
-//           </Table>
-//         </TableContainer>
-//         <TablePagination
-//           component="div"
-//           count={filteredProjects.length}
-//           page={page}
-//           onPageChange={(e, newPage) => setPage(newPage)}
-//           rowsPerPage={rowsPerPage}
-//           onRowsPerPageChange={(e) => setRowsPerPage(parseInt(e.target.value, 10))}
-//         />
-//       </Card>
-
-//       {/* Context Menu */}
-//       <Menu
-//         anchorEl={anchorEl}
-//         open={Boolean(anchorEl)}
-//         onClose={handleMenuClose}
-//       > 
-//         <MenuItem onClick={() => handleView(selectedProject)}>
-//           <ListItemIcon>
-//             <Visibility fontSize="small" />
-//           </ListItemIcon>
-//           <ListItemText>View Details</ListItemText>
-//         </MenuItem>
-
-//         {canEdit && (
-//           <MenuItem onClick={() => handleEdit(selectedProject)}>
-//             <ListItemIcon>
-//               <Edit fontSize="small" />
-//             </ListItemIcon>
-//             <ListItemText>Edit Project</ListItemText>
-//           </MenuItem>
-//         )}
-//         <MenuItem onClick={() => handleHistory(selectedProject)}>
-//           <ListItemIcon>
-//             <History fontSize="small" />
-//           </ListItemIcon>
-//           <ListItemText>View History</ListItemText>
-//         </MenuItem>
-//         {canDelete && (
-//           <>
-//             <Divider />
-//             <MenuItem onClick={() => handleDeleteClick(selectedProject)} sx={{ color: 'error.main' }}>
-//               <ListItemIcon>
-//                 <Delete fontSize="small" color="error" />
-//               </ListItemIcon>
-//               <ListItemText>Delete Project</ListItemText>
-//             </MenuItem>
-//             <MenuItem onClick={() => handleArchive(selectedProject)} sx={{ color: 'warning.main' }}>
-//               <ListItemIcon>
-//                 <Archive fontSize="small" color="warning" />
-//               </ListItemIcon>
-//               <ListItemText>Archive Project</ListItemText>
-//             </MenuItem>
-//           </>
-//         )}
-//       </Menu>
-
-//       {/* Add/Edit Project Dialog */} 
-//       <Dialog open={openDialog} onClose={handleCloseDialog} maxWidth="lg" fullWidth>
-//         <form onSubmit={handleSubmit}>
-//           <DialogTitle>
-//             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-//               {editingProject ? 'Edit Project' : 'Add New Project'}
-//               <IconButton onClick={handleCloseDialog}>
-//                 <Close />
-//               </IconButton>
-//             </Box>
-//           </DialogTitle>
-
-//           <DialogContent dividers>
-//             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-
-//             <Grid container spacing={2}>
-//               {/* LEFT COLUMN: Core Fields */}
-//               <Grid item xs={12} md={6}>
-//                 <Grid container spacing={2}>
-//                   {/* Updated Job Name Field with Searchable Dropdown */}
-//                   <Grid item xs={12}>
-//                     <Box sx={{ position: 'relative' }}>
-//                       <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>
-//                         {!isManualJobName && !editingProject && (
-//                           <Autocomplete
-//                             fullWidth
-//                             freeSolo
-//                             options={existingProjects}
-//                             getOptionLabel={(option) => 
-//                               typeof option === 'string' ? option : option.job_name || ''
-//                             }
-//                             value={selectedExistingProject || formData.job_name}
-//                             onInputChange={handleJobNameChange}
-//                             onChange={(event, newValue) => {
-//                               if (newValue && typeof newValue === 'object') {
-//                                 handleExistingProjectSelect(newValue);
-//                               }
-//                             }}
-//                             renderOption={(props, option) => (
-//                               <Box component="li" {...props}>
-//                                 <Box sx={{ flexGrow: 1 }}>
-//                                   <Typography variant="body2" fontWeight="medium">
-//                                     {option.job_name}
-//                                   </Typography>
-//                                   <Typography variant="caption" color="text.secondary">
-//                                     Code: {option.pro_code?.code || 'N/A'} | 
-//                                     Customer: {option.cust_name} | 
-//                                     Status: {option.status}
-//                                   </Typography>
-//                                 </Box>
-//                               </Box>
-//                             )}
-//                             renderInput={(params) => (
-//                               <TextField
-//                                 {...params}
-//                                 label="Job Name"
-//                                 required
-//                                 size="small"
-//                                 InputProps={{
-//                                   ...params.InputProps,
-//                                   endAdornment: (
-//                                     <>
-//                                       {existingProjects.length > 0 && (
-//                                         <InputAdornment position="end">
-//                                           <Chip 
-//                                             label={`${existingProjects.length} found`} 
-//                                             size="small" 
-//                                             color="info" 
-//                                             variant="outlined" 
-//                                           />
-//                                         </InputAdornment>
-//                                       )}
-//                                       {params.InputProps.endAdornment}
-//                                     </>
-//                                   )
-//                                 }}
-//                               />
-//                             )}
-//                             noOptionsText="No existing projects found"
-//                             loadingText="Searching projects..."
-//                           />
-//                         )}
-                        
-//                         {(isManualJobName || editingProject) && (
-//                           <TextField
-//                             fullWidth
-//                             label="Job Name"
-//                             value={formData.job_name}
-//                             onChange={(e) => {
-//                               setFormData({ ...formData, job_name: e.target.value });
-//                               setSelectedExistingProject(null);
-//                             }}
-//                             required
-//                             size="small"
-//                           />
-//                         )}
-
-//                         {!editingProject && (
-//                           <Tooltip title={isManualJobName ? "Switch to search mode" : "Create new project manually"}>
-//                             <IconButton
-//                               onClick={toggleManualMode}
-//                               color={isManualJobName ? "primary" : "default"}
-//                               size="small"
-//                             >
-//                               <CreateNewFolder />
-//                             </IconButton>
-//                           </Tooltip>
-//                         )}
-//                       </Box>
-                      
-//                       {/* Manual Mode Indicator */}
-//                       {isManualJobName && !editingProject && (
-//                         <Alert 
-//                           severity="info" 
-//                           sx={{ mb: 1 }}
-//                           action={
-//                             <IconButton
-//                               size="small"
-//                               onClick={() => {
-//                                 setIsManualJobName(false);
-//                                 setFormData({ ...formData, job_name: '' });
-//                               }}
-//                             >
-//                               <Close fontSize="small" />
-//                             </IconButton>
-//                           }
-//                         >
-//                           <Typography variant="body2">
-//                             Manual mode: Creating new project name
-//                           </Typography>
-//                         </Alert>
-//                       )}
-                      
-//                       {/* Selected Existing Project Display */}
-//                       {selectedExistingProject && (
-//                         <Alert 
-//                           severity="success" 
-//                           sx={{ mb: 1 }}
-//                           action={
-//                             <IconButton
-//                               size="small"
-//                               onClick={() => {
-//                                 setSelectedExistingProject(null);
-//                                 setFormData({ 
-//                                   ...formData, 
-//                                   job_name: '',
-//                                   customer_id: '',
-//                                   job_code: ''
-//                                 });
-//                                 setGeneratedJobCode('');
-//                                 setIsManualJobName(false);
-//                               }}
-//                             >
-//                               <Close fontSize="small" />
-//                             </IconButton>
-//                           }
-//                         >
-//                           <Typography variant="body2">
-//                             Using existing project: <strong>{selectedExistingProject.job_name}</strong>
-//                           </Typography>
-//                           <Typography variant="caption" display="block">
-//                             Code: {selectedExistingProject.pro_code?.code} | 
-//                             Customer: {selectedExistingProject.cust_name} | 
-//                             Status: {selectedExistingProject.status}
-//                           </Typography>
-//                         </Alert>
-//                       )}
-//                     </Box>
-//                   </Grid>
-                  
-//                   <Grid item xs={12}>
-//                     <FormControl fullWidth size="small" required>
-//                       <InputLabel>Customer</InputLabel>
-//                       <Select
-//                         value={formData.customer_id}
-//                         label="Customer"
-//                         onChange={e => setFormData({ ...formData, customer_id: e.target.value })}
-//                       >
-//                         {customers.map(c => (
-//                           <MenuItem key={c.customer_id} value={c.customer_id}>{c.cust_name}</MenuItem>
-//                         ))}
-//                       </Select>
-//                     </FormControl> 
-//                   </Grid>
-
-//                   {/* Job Code Field - Now Editable */}
-//                   <Grid item xs={12}>
-//                     <TextField
-//                       fullWidth
-//                       size="small"
-//                       label="Job Code"
-//                       value={formData.job_code}
-//                       onChange={e => {
-//                         setFormData({ ...formData, job_code: e.target.value });
-//                         setIsJobCodeEditable(true);
-//                       }}
-//                       InputProps={{
-//                         endAdornment: (
-//                           <InputAdornment position="end">
-//                             <Tooltip title="Toggle auto-generation">
-//                               <IconButton
-//                                 size="small"
-//                                 onClick={() => {
-//                                   if (isJobCodeEditable) {
-//                                     setIsJobCodeEditable(false);
-//                                     if (formData.customer_id && formData.job_name && !selectedExistingProject) {
-//                                       generateJobCode(formData.customer_id, formData.job_name);
-//                                     }
-//                                   } else {
-//                                     setIsJobCodeEditable(true);
-//                                   }
-//                                 }}
-//                                 disabled={!!selectedExistingProject}
-//                               >
-//                                 <Code color={isJobCodeEditable ? 'primary' : 'action'} />
-//                               </IconButton>
-//                             </Tooltip>
-//                           </InputAdornment>
-//                         )
-//                       }}
-//                       helperText={
-//                         selectedExistingProject 
-//                           ? "Using code from selected existing project"
-//                           : isJobCodeEditable 
-//                           ? "Custom job code (click code icon to auto-generate)" 
-//                           : "Auto-generated (click code icon to edit manually)"
-//                       }
-//                     />
-                    
-//                     {/* Display current code prominently */}
-//                     {formData.job_code && (
-//                       <Box sx={{ mt: 1, p: 1, bgcolor: 'primary.50', borderRadius: 1, border: '1px solid', borderColor: 'primary.200' }}>
-//                         <Typography variant="body2" color="primary.main">
-//                           <Code fontSize="small" sx={{ mr: 1, verticalAlign: 'middle' }} />
-//                           Current Code: <strong>{formData.job_code}</strong>
-//                         </Typography>
-//                         {selectedExistingProject && (
-//                           <Typography variant="caption" color="text.secondary" display="block">
-//                             From existing project: {selectedExistingProject.job_name}
-//                           </Typography>
-//                         )}
-//                       </Box>
-//                     )}
-//                   </Grid>
-
-//                   {/* Previous Job Codes Display - Only show when not using existing project */}
-//                   {previousCodes.length > 0 && !selectedExistingProject && (
-//                     <Grid item xs={12}>
-//                       <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
-//                         <Typography variant="subtitle2" gutterBottom>
-//                           Previous Codes for this Job:
-//                         </Typography>
-//                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-//                           {previousCodes.map((code, index) => (
-//                             <Chip
-//                               key={index}
-//                               label={code}
-//                               size="small"
-//                               variant="outlined"
-//                               color="info"
-//                               onClick={() => {
-//                                 setFormData({ ...formData, job_code: code });
-//                                 setIsJobCodeEditable(true);
-//                               }}
-//                               sx={{ cursor: 'pointer' }}
-//                             />
-//                           ))}
-//                         </Box>
-//                         <Typography variant="caption" color="text.secondary">
-//                           Click on any previous code to use it
-//                         </Typography>
-//                       </Box>
-//                     </Grid>
-//                   )}
-
-//                   <Grid item xs={12}>
-//                     <FormControl fullWidth size="small">
-//                       <InputLabel>Status</InputLabel>
-//                       <Select
-//                         value={formData.status}
-//                         label="Status"
-//                         onChange={e => setFormData({ ...formData, status: e.target.value })}
-//                       >
-//                         <MenuItem value="Open">Open</MenuItem>
-//                         <MenuItem value="In-progress">In Progress</MenuItem>
-//                         <MenuItem value="Completed">Completed</MenuItem>
-//                       </Select>
-//                     </FormControl>
-//                   </Grid>
-//                 </Grid>
-//               </Grid>
-
-//               {/* RIGHT COLUMN: Employee Search + Assignment */}
-//               <Grid item xs={12} md={6}>
-//                 <Typography variant="subtitle1" gutterBottom>
-//                   Assign Employees
-//                 </Typography>
-//                 <Autocomplete
-//                   multiple
-//                   options={employees}
-//                   getOptionLabel={opt => `${opt.emp_name} — ${opt.emp_designation}`}
-//                   value={employees.filter(emp =>
-//                     formData.p_assigned_emp.some(a => a.employeeId === emp.employee_id)
-//                   )}
-//                   onChange={(e, newList) => handleEmployeeAssignment(newList)}
-//                   renderInput={params => (
-//                     <TextField
-//                       {...params}
-//                       size="small"
-//                       placeholder="Search employees..."
-//                     />
-//                   )}
-//                   sx={{ mb: 2 }}
-//                 />
-
-//                 {/* Hours Table will update as employees are added */}
-//                 <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 200 }}>
-//                   <Table size="small" stickyHeader>
-//                     <TableHead>
-//                       <TableRow>
-//                         <TableCell>Employee</TableCell>
-//                         <TableCell>Rate/Hour</TableCell>
-//                         <TableCell>Hours</TableCell>
-//                         <TableCell>Amount</TableCell>
-//                       </TableRow>
-//                     </TableHead>
-//                     <TableBody>
-//                       {formData.p_assigned_emp.map((emp, idx) => (
-//                         <TableRow key={emp.employeeId}>
-//                           <TableCell>{emp.employeeName}</TableCell>
-//                           <TableCell>${emp.perHourCharge}</TableCell>
-//                           <TableCell>
-//                             <TextField
-//                               type="number"
-//                               size="small"
-//                               value={emp.hours}
-//                               onChange={e => updateEmployeeHours(idx, e.target.value)}
-//                               inputProps={{ min: 0, step: 0.5 }}
-//                               sx={{ width: 80 }}
-//                             />
-//                           </TableCell>
-//                           <TableCell>${emp.empAmount}</TableCell>
-//                         </TableRow>
-//                       ))}
-//                     </TableBody>
-//                   </Table>
-//                 </TableContainer>
-//               </Grid>
-//             </Grid>
-
-//             {/* BOTTOM ROW: Totals */}
-//             <Grid container spacing={2} sx={{ mt: 2 }}>
-//               <Grid item xs={12} md={6}>
-//                 <TextField
-//                   fullWidth
-//                   size="small"
-//                   label="Total Hours" 
-//                   value={formData.p_total_hours}
-//                   InputProps={{ readOnly: true }}
-//                 />
-//               </Grid>
-//               <Grid item xs={12} md={6}>
-//                 <TextField
-//                   fullWidth
-//                   size="small"
-//                   label="Total Cost"
-//                   value={`${formData.p_total_cost}`}
-//                   InputProps={{ readOnly: true }}
-//                 />
-//               </Grid>
-//             </Grid>
-//           </DialogContent>
-
-//           <DialogActions>
-//             <Button onClick={handleCloseDialog} variant="outlined">
-//               Cancel
-//             </Button>
-//             <Button
-//               type="submit"
-//               variant="contained"
-//               disabled={loading}
-//               startIcon={loading ? <CircularProgress size={20} /> : null}
-//             >
-//               {editingProject ? 'Update Project' : 'Create Project'}
-//             </Button>
-//           </DialogActions>
-//         </form>
-//       </Dialog>
-
-//       {/* View Project Dialog */}
-//       <Dialog
-//         open={openViewDialog}
-//         onClose={handleCloseView}
-//         maxWidth="md"
-//         fullWidth
-//       >
-//         <DialogTitle>
-//           <Box display="flex" alignItems="center" justifyContent="space-between">
-//             <Typography variant="h6">
-//               Project Details
-//             </Typography>
-//             <IconButton onClick={handleCloseView}>
-//               <Close />
-//             </IconButton>
-//           </Box>
-//         </DialogTitle>
-
-//         <DialogContent dividers>
-//           {selectedProject ? (
-//             <Grid container spacing={2}>
-//               <Grid item xs={12} md={6}>
-//                 <Typography><strong>Job Name:</strong> {selectedProject.job_name}</Typography>
-//                 <Typography><strong>Job Code:</strong> {selectedProject.pro_code?.code || 'N/A'}</Typography>
-//                 <Typography><strong>Customer:</strong> {selectedProject.cust_name}</Typography>
-//                 <Typography><strong>Status:</strong> {selectedProject.status}</Typography>
-//                 <Typography><strong>Created:</strong> {new Date(selectedProject.cdt).toLocaleString()}</Typography>
-//               </Grid>
-
-//               <Grid item xs={12} md={6}>
-//                 <Typography><strong>Total Hours:</strong> {selectedProject.p_total_hours || 0}h</Typography>
-//                 <Typography><strong>Total Cost:</strong> ${selectedProject.p_total_cost || 0}</Typography>
-//                 <Typography><strong> </strong> {
-//                   users.find(u => u.user_id === selectedProject.p_manager_id)?.name
-//                 }</Typography>  
-//                <Typography>
-//   <strong>Assigned Employees:</strong>{' '}
-//   {Array.isArray(selectedProject.p_assigned_emp) && selectedProject.p_assigned_emp.length > 0
-//     ? selectedProject.p_assigned_emp.map((emp, index) => (
-//         <span key={emp.employeeId}>
-//           {emp.employeeName} ({emp.hours}h @ {emp.perHourCharge}/h = {emp.empAmount})
-//           {index !== selectedProject.p_assigned_emp.length - 1 && ', '}
-//         </span>
-//       ))
-//     : <Typography component="span" color="text.secondary">None</Typography>
-//   }
-// </Typography>
-
-//               </Grid>
-//             </Grid>
-//           ) : (
-//             <Typography>Loading…</Typography>
-//           )}
-//         </DialogContent>
-
-//         <DialogActions>
-//           <Button onClick={handleCloseView}>Close</Button>
-//         </DialogActions>
-//       </Dialog>
-
-//       {/* Delete Confirmation Dialog */}
-//       <Dialog
-//         open={openDeleteDialog}
-//         onClose={() => setOpenDeleteDialog(false)}
-//         maxWidth="sm"
-//         fullWidth
-//       >
-//         <DialogTitle>Confirm Delete</DialogTitle>
-//         <DialogContent>
-//           <Typography>
-//             Are you sure you want to delete the project "{deletingProject?.job_name}"?
-//           </Typography>
-//           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-//             This action cannot be undone and will permanently remove all project data.
-//           </Typography>
-//         </DialogContent>
-//         <DialogActions>
-//           <Button onClick={() => setOpenDeleteDialog(false)}>Cancel</Button>
-//           <Button
-//             onClick={handleDelete}
-//             color="error"
-//             variant="contained"
-//             disabled={loading}
-//             startIcon={loading ? <CircularProgress size={20} /> : null}
-//           >
-//             Delete
-//           </Button>
-//         </DialogActions>
-//       </Dialog>
- 
-//       <Dialog
-//   open={openHistoryDialog}
-//   onClose={() => setOpenHistoryDialog(false)}
-//   maxWidth="md"
-//   fullWidth
-// >
-//   <DialogTitle>
-//     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-//       <Typography variant="h6">
-//         History: {selectedProject?.job_name}
-//       </Typography>
-//       <IconButton onClick={() => setOpenHistoryDialog(false)}>
-//         <Close />
-//       </IconButton>
-//     </Box>
-//   </DialogTitle>
-
-//   <DialogContent dividers>
-//     <Box>
-//       <Typography variant="subtitle1" gutterBottom>
-//         Record Changes
-//       </Typography>
-//       <TableContainer component={Paper} variant="outlined">
-//         <Table size="small">
-//           <TableHead>
-//             <TableRow>
-//               <TableCell>Date</TableCell>
-//               <TableCell>Action</TableCell>
-//               <TableCell>Field</TableCell>
-//               <TableCell>Changed By</TableCell>
-//             </TableRow>
-//           </TableHead>
-//           <TableBody>
-//             {projectHistory.recordTracking.length > 0 ? (
-//               projectHistory.recordTracking.map((tracking, idx) => (
-//                 <TableRow key={idx}>
-//                   <TableCell>
-//                     {new Date(tracking.modifiedAt).toLocaleString()}
-//                   </TableCell>
-//                   <TableCell>{tracking.method}</TableCell>
-//                   <TableCell>
-//                     {Object.keys(tracking.changedFields || {}).join(', ') || 'N/A'}
-//                   </TableCell>
-//                   <TableCell>{tracking.userName}</TableCell>
-//                 </TableRow>
-//               ))
-//             ) : (
-//               <TableRow>
-//                 <TableCell colSpan={4} align="center">
-//                   <Typography variant="body2" color="text.secondary">
-//                     No record changes available
-//                   </Typography>
-//                 </TableCell>
-//               </TableRow>
-//             )}
-//           </TableBody>
-//         </Table>
-//       </TableContainer>
-//     </Box>
-//   </DialogContent>
-
-//   <DialogActions>
-//     <Button onClick={() => setOpenHistoryDialog(false)}>Close</Button>
-//   </DialogActions>
-// </Dialog>
-
-
-//       {/* Snackbar Notifications */}
-//       <Snackbar
-//         open={snackbar.open}
-//         autoHideDuration={6000}
-//         onClose={() => setSnackbar({ ...snackbar, open: false })}
-//         anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
-//       >
-//         <Alert
-//           onClose={() => setSnackbar({ ...snackbar, open: false })}
-//           severity={snackbar.severity}
-//           sx={{ width: '100%' }}
-//         >
-//           {snackbar.message}
-//         </Alert>
-//       </Snackbar>
-//     </Box>
-//   );
-// };
-
-// export default Projects;
-import React, { useState, useEffect } from 'react';
+// src/pages/Projects.jsx
+import React, { useState, useEffect, useMemo, useCallback, useDeferredValue } from 'react';
 import {
-  Box,
-  Card,
-  CardContent,
-  Typography,
-  Button,
-  TextField,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Grid,
-  Chip,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Paper,
-  TablePagination,
-  Alert,
-  MenuItem,
-  FormControl,
-  InputLabel,
-  Select,
-  IconButton,
-  Autocomplete,
-  Tooltip,
-  CircularProgress,
-  Snackbar,
-  Menu,
-  ListItemIcon,
-  ListItemText,
-  Divider,
-  Stack,
-  Badge,
-  InputAdornment,
-  List,
-  ListItem,
-  Accordion,
-  AccordionSummary,
-  AccordionDetails,
-} from '@mui/material'
+  Box, Card, CardContent, Typography, Button, TextField, Dialog, DialogTitle, DialogContent, DialogActions,
+  Grid, Chip, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, TablePagination, Alert,
+  MenuItem, FormControl, InputLabel, Select, IconButton, Autocomplete, CircularProgress, Snackbar, Menu,
+  ListItemIcon, ListItemText, Divider, Stack, Badge, InputAdornment,
+} from '@mui/material';
 import {
-  Add,
-  Search,
-  FilterList,
-  Clear,
-  FileDownload,
-  Visibility,
-  Edit,
-  Delete,
-  Work,
-  MoreVert,
-  History,
-  Assignment,
-  Schedule,
-  AttachMoney,
-  People,
-  Close,
-  Code,
-  CreateNewFolder,
-  Archive,
-  ExpandMore,
-  Timeline,
+  Add, Search, FilterList, Clear, FileDownload, Visibility, Edit, Delete, Work, MoreVert, History,
+  Assignment, Schedule, AttachMoney, People, Close,
 } from '@mui/icons-material';
-import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import apiCall from '../utils/apiPro';
 
-// Base API URL - make this configurable
-const API_BASE_URL = 'https://25770bzk-5006.inc1.devtunnels.ms/api';
+const currency = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+const money = (n) => currency.format(Number.isFinite(+n) ? +n : 0);
+const sum = (arr, sel) => arr.reduce((acc, x) => acc + (parseFloat(sel(x)) || 0), 0);
+
+const STATUS_COLORS = { Open: 'primary', 'In-progress': 'warning', Completed: 'success' };
 
 const Projects = () => {
+  const { user } = useAuth();
+
+  // data
   const [projects, setProjects] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [employees, setEmployees] = useState([]);
-  const [users, setUsers] = useState([]);
-  const [filteredProjects, setFilteredProjects] = useState([]);
+  const [projectHistory, setProjectHistory] = useState({ codeHistory: [], recordTracking: [] });
+
+  // ui/state
   const [searchTerm, setSearchTerm] = useState('');
+  const deferredSearch = useDeferredValue(searchTerm);
+  // include project in filters from the start so filters.project is always defined
+  const [filters, setFilters] = useState({ status: '', customer: '', project: '', showFilters: false });
+
   const [openDialog, setOpenDialog] = useState(false);
+  const [openViewDialog, setOpenViewDialog] = useState(false);
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [openHistoryDialog, setOpenHistoryDialog] = useState(false);
-  const [openViewDialog, setOpenViewDialog] = useState(false);
+  const [confirmDupOpen, setConfirmDupOpen] = useState(false);
+
   const [editingProject, setEditingProject] = useState(null);
   const [deletingProject, setDeletingProject] = useState(null);
-  const [projectHistory, setProjectHistory] = useState({ codeHistory: [], recordTracking: [] });
+  const [selectedProject, setSelectedProject] = useState(null);
+
+  const [generatedJobCode, setGeneratedJobCode] = useState('');
+  const [nextCodeLoading, setNextCodeLoading] = useState(false);
+  const [anchorEl, setAnchorEl] = useState(null);
+  const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  //history
+  const [historyCodes, setHistoryCodes] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  // table pagination
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
-  const [anchorEl, setAnchorEl] = useState(null);
-  const [selectedProject, setSelectedProject] = useState(null);
-  const [generatedJobCode, setGeneratedJobCode] = useState('');
-  const [previousCodes, setPreviousCodes] = useState([]);
-  const [isJobCodeEditable, setIsJobCodeEditable] = useState(false);
-  const [existingProjects, setExistingProjects] = useState([]);
-  const [selectedExistingProject, setSelectedExistingProject] = useState(null);
-  const [isManualJobName, setIsManualJobName] = useState(false);
-  const [openFilterDialog, setOpenFilterDialog] = useState(false);
-  const [jobCodeHistory, setJobCodeHistory] = useState([]);
-  const [filters, setFilters] = useState({
-    status: '',
-    customer: ''
-  });
-  const { user } = useAuth();
-  
+
+  // form
   const [formData, setFormData] = useState({
-    job_name: '',
+    job_name: '',               // also used as Project Name
     customer_id: '',
     p_manager_id: '',
     p_assigned_emp: [],
     p_total_cost: 0,
     p_total_hours: 0,
     status: 'Open',
-    job_code: '', 
   });
 
-  // API helper function with better error handling
-  const apiCall = async (method, url, data = null) => {
-    try {
-      const config = {
-        method,
-        url: `${API_BASE_URL}${url}`,
-        timeout: 10000, // 10 second timeout
-        headers: {
-          'Content-Type': 'application/json',
-        }
-      };
-      
-      if (data) {
-        config.data = data;
-      }
-      
-      const response = await axios(config);
-      return response.data;
-    } catch (error) {
-      console.error(`API call failed: ${method} ${url}`, error);
-      
-      if (error.code === 'ERR_NETWORK') {
-        throw new Error('Network error: Unable to connect to server. Please check your connection and try again.');
-      } else if (error.response) {
-        throw new Error(error.response.data?.error || error.response.data?.message || `Server error: ${error.response.status}`);
-      } else {
-        throw new Error(error.message || 'An unexpected error occurred');
-      }
-    }
-  };
+  // validations (rate & hours must be > 0)
+  const employeeErrors = useMemo(
+    () =>
+      formData.p_assigned_emp.map((emp) => ({
+        rateInvalid: !(Number(emp.perHourCharge) > 0),
+        hoursInvalid: !(Number(emp.hours) > 0),
+      })),
+    [formData.p_assigned_emp]
+  );
+  const hasInvalidEmployees = useMemo(
+    () => employeeErrors.some((e) => e.rateInvalid || e.hoursInvalid),
+    [employeeErrors]
+  );
+  const isFormValid = useMemo(() => {
+    const hasBasics = Boolean(formData.job_name?.trim()) && Boolean(formData.customer_id);
+    return hasBasics && !hasInvalidEmployees;
+  }, [formData.job_name, formData.customer_id, hasInvalidEmployees]);
 
+  const canEdit = user?.role === 'Admin' || user?.role === 'Principal';
+  const canCreate = user?.role === 'Admin';
+  const canDelete = user?.role === 'Admin';
+
+  // initial load
   useEffect(() => {
-    fetchProjects();
-    fetchCustomers();
-    fetchEmployees();
-    fetchUsers();
+    (async () => {
+      try {
+        setLoading(true);
+        const [pData, cData, eData] = await Promise.all([
+          apiCall('/projects'),
+          apiCall('/customers'),
+          apiCall('/employees'),
+        ]);
+        setProjects(Array.isArray(pData) ? pData : []);
+        setCustomers(Array.isArray(cData) ? cData : []);
+        setEmployees(Array.isArray(eData) ? eData : []);
+      } catch (err) {
+        showSnackbar(err.message || 'Failed to fetch data', 'error');
+        setProjects([]); setCustomers([]); setEmployees([]);
+      } finally {
+        setLoading(false);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    let filtered = projects.filter(project =>
-      project.job_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      project.cust_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (project.pro_code?.code || '').toLowerCase().includes(searchTerm.toLowerCase())
-    );
-    if (filters.status) {
-      filtered = filtered.filter(project => project.status === filters.status);
-    }
-    if (filters.customer) {
-      filtered = filtered.filter(project => String(project.customer_id) === String(filters.customer));
-    }
-    setFilteredProjects(filtered);
-  }, [projects, searchTerm, filters]);
+  // the next code for a customer
+  const fetchNextJobCode = useCallback(async (customerId) => {
+    if (!customerId || editingProject) return;
 
-  // Fetch existing projects for job name suggestions
-  useEffect(() => {
-    if (formData.job_name && formData.job_name.length >= 2 && !isManualJobName) {
-      fetchExistingProjects(formData.job_name);
-    } else {
-      setExistingProjects([]);
-      setSelectedExistingProject(null);
-    }
-  }, [formData.job_name, isManualJobName]);
-
-  // Auto-generate job code when customer is selected
-  useEffect(() => {
-    if (formData.customer_id && formData.job_name && !editingProject && !isJobCodeEditable && !selectedExistingProject) {
-      generateJobCode(formData.customer_id, formData.job_name);
-    }
-  }, [formData.customer_id, formData.job_name, editingProject, isJobCodeEditable, selectedExistingProject]);
-
-  // Fetch job code history when customer/job name changes
-  useEffect(() => {
-    if (formData.customer_id && formData.job_name.trim()) {
-      fetchJobCodeHistory(formData.customer_id, formData.job_name.trim());
-    } else {
-      setJobCodeHistory([]);
-      setPreviousCodes([]);
-    }
-  }, [formData.customer_id, formData.job_name]);
-
-  const fetchProjects = async () => {
-    setLoading(true);
     try {
-      const data = await apiCall('GET', '/projects');
-      setProjects(Array.isArray(data) ? data : []);
-    } catch (err) {
-      showSnackbar(err.message, 'error');
-      setProjects([]);
+      setNextCodeLoading(true);
+      // Backend returns the next base code for a new job under this customer.
+      // Expected response shape (example): { code: "002.007", customer_code: "002", next_job_code: "007" }
+      const data = await apiCall(`/projects/next-code?customer_id=${encodeURIComponent(customerId)}`);
+      setGeneratedJobCode(data?.next_job_code || '');
+    } catch (e) {
+      setGeneratedJobCode('');
+      showSnackbar(e.message || 'Failed to fetch next job code', 'error');
     } finally {
-      setLoading(false);
+      setNextCodeLoading(false);
     }
-  };
+  }, [editingProject]);
 
-  const fetchExistingProjects = async (jobNameQuery) => {
-    try {
-      const data = await apiCall('GET', `/projects/search-by-name?q=${encodeURIComponent(jobNameQuery)}`);
-      setExistingProjects(data || []);
-    } catch (error) {
-      console.error('Error fetching existing projects:', error);
-      setExistingProjects([]);
+  // filter + search (job_name doubles as project name)
+  const filteredProjects = useMemo(() => {
+    const term = (deferredSearch || '').trim().toLowerCase();
+    let list = projects;
+    if (term) {
+      list = list.filter((p) =>
+        (p.job_name || '').toLowerCase().includes(term) ||
+        (p.cust_name || '').toLowerCase().includes(term) ||
+        ((p.pro_code && p.pro_code.code) || '').toLowerCase().includes(term)
+      );
     }
-  };
+    if (filters.status) list = list.filter((p) => p.status === filters.status);
+    if (filters.customer) list = list.filter((p) => String(p.customer_id) === String(filters.customer));
+    if (filters.project) list = list.filter(project => String(project.project_id) === String(filters.project));
+    return list;
+  }, [projects, deferredSearch, filters]);
 
-  const fetchJobCodeHistory = async (customerId, jobName) => {
-    try {
-      const data = await apiCall('POST', '/projects/code-history', {
-        customer_id: customerId,
-        job_name: jobName.trim()
-      });
-      
-      const history = data.codes || [];
-      setJobCodeHistory(history);
-      setPreviousCodes(history.map(h => h.code));
-    } catch (error) {
-      console.error('Error fetching job code history:', error);
-      setJobCodeHistory([]);
-      setPreviousCodes([]);
+  // reset page when filters/search change (now includes filters.project)
+  useEffect(() => {
+    setPage(0);
+  }, [deferredSearch, filters.status, filters.customer, filters.project]);
+
+  // auto-generate job code when customer or name changes (only for create)
+  useEffect(() => {
+    if (editingProject) {
+      setGeneratedJobCode(editingProject?.pro_code?.code || '');
+      return;
     }
-  };
-
-  const generateJobCode = async (customerId, jobName) => {
-    if (!customerId || !jobName.trim()) {
+    if (!formData.customer_id) {
       setGeneratedJobCode('');
       return;
     }
+    fetchNextJobCode(formData.customer_id);
+  }, [formData.customer_id, editingProject, fetchNextJobCode]);
 
-    try {
-      const data = await apiCall('POST', '/projects/generate-code', {
-        customer_id: customerId,
-        job_name: jobName.trim()
-      });
-      setGeneratedJobCode(data.code);
-      setFormData(prev => ({ ...prev, job_code: data.code }));
-    } catch (error) {
-      console.error('Error generating job code:', error);
-      setGeneratedJobCode('Auto-generated on save');
-      setFormData(prev => ({ ...prev, job_code: '' }));
-    }
-  };
+  // helpers
+  const showSnackbar = (message, severity = 'success') => setSnackbar({ open: true, message, severity });
 
-  const checkDuplicateProject = async (customerId, jobName, excludeProjectId = null) => {
-    try {
-      const data = await apiCall('POST', '/projects/check-duplicate', {
-        customer_id: customerId,
-        job_name: jobName.trim(),
-        exclude_project_id: excludeProjectId
-      });
-      return data.exists;
-    } catch (error) {
-      console.error('Error checking duplicate:', error);
-      return false;
-    }
-  };
-
-  const fetchCustomers = async () => {
-    try {
-      const data = await apiCall('GET', '/customers');
-      setCustomers(data || []);
-    } catch (error) {
-      console.error('Error fetching customers:', error);
-      setCustomers([]);
-    }
-  };
-
-  const fetchEmployees = async () => {
-    try {
-      const data = await apiCall('GET', '/employees');
-      setEmployees(data || []);
-    } catch (error) {
-      console.error('Error fetching employees:', error);
-      setEmployees([]);
-    }
-  };
-
-  const fetchUsers = async () => {
-    try {
-      const data = await apiCall('GET', '/users');
-      setUsers((data || []).filter(u => u.user_role === 'Principal'));
-    } catch (error) {
-      console.error('Error fetching users:', error);
-      setUsers([]);
-    }
-  };
-
-  const fetchProjectHistory = async (projectId) => {
-    try {
-      const data = await apiCall('GET', `/projects/${projectId}/history`);
-      setProjectHistory(data || { codeHistory: [], recordTracking: [] });
-    } catch (error) {
-      showSnackbar('Failed to fetch project history', 'error');
-    }
-  };
-
-  const showSnackbar = (message, severity = 'success') => {
-    setSnackbar({ open: true, message, severity });
-  };
-
-  const handleDelete = async () => {
-    if (!deletingProject) return;
-
+  const refreshProjects = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await apiCall('DELETE', `/projects/${deletingProject.project_id}`);
-      
-      showSnackbar(data.message || 'Project deleted successfully');
-      setOpenDeleteDialog(false);
-      setDeletingProject(null);
-      fetchProjects();
-    } catch (error) {
-      showSnackbar(error.message, 'error');
+      const data = await apiCall('/projects');
+      setProjects(Array.isArray(data) ? data : []);
+    } catch (err) {
+      showSnackbar(err.message || 'Failed to refresh projects', 'error');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const handleArchive = async (project) => {
-    if (!project) return;
+  const fetchProjectHistory = useCallback(async (customer_id, job_name) => {
     try {
-      setLoading(true);
-      const updateData = {
-        ...project,
-        status: 'Archived'
-      };
-      
-      await apiCall('PUT', `/projects/${project.project_id}`, updateData);
-      showSnackbar('Project archived successfully', 'info');
-      fetchProjects();
-      handleMenuClose();
-    } catch (error) {
-      showSnackbar(error.message, 'error');
+      setHistoryLoading(true);
+      const data = await apiCall('/projects/code-history', {
+        method: 'POST',
+        body: { customer_id, job_name }
+      });
+      setHistoryCodes(Array.isArray(data?.codes) ? data.codes : []);
+    } catch (e) {
+      setHistoryCodes([]);
+      showSnackbar(e.message || 'Failed to fetch job code history', 'error');
     } finally {
-      setLoading(false);
+      setHistoryLoading(false);
     }
+  }, []);
+
+  // menu
+  const handleMenuClick = (e, project) => { setAnchorEl(e.currentTarget); setSelectedProject(project); };
+  const handleMenuClose = (clearSelection = false) => {
+    setAnchorEl(null);
+    if (clearSelection) setSelectedProject(null);
   };
 
-  const handleHistory = async (project) => {
-    setSelectedProject(project); 
-    await fetchProjectHistory(project.project_id);
-    setOpenHistoryDialog(true);
-    handleMenuClose();
+  // form controls
+  const handleEmployeeAssignment = (selected) => {
+    const mapped = selected.map((emp) => ({
+      employeeId: emp.employee_id,
+      employeeName: emp.emp_name,
+      perHourCharge: emp.per_hours || 0,
+      hours: 0,
+      empAmount: 0,
+    }));
+    setFormData((s) => ({ ...s, p_assigned_emp: mapped }));
   };
 
-  const handleDeleteClick = (project) => {
-    setDeletingProject(project);
-    setOpenDeleteDialog(true);
-    handleMenuClose();
-  };
+  const updateEmployeeHours = (index, hours) => {
+    const value = Number.isFinite(parseFloat(hours)) ? parseFloat(hours) : 0;
+    const updated = [...formData.p_assigned_emp];
+    updated[index].hours = value < 0 ? 0 : value; // clamp at 0 for UX
+    updated[index].empAmount = updated[index].perHourCharge * updated[index].hours;
 
-  const handleExistingProjectSelect = (project) => {
-    setSelectedExistingProject(project);
-    setFormData({
-      ...formData,
-      job_name: project.job_name,
-      customer_id: project.customer_id,
-      job_code: project.pro_code?.code || ''
-    });
-    setGeneratedJobCode(project.pro_code?.code || '');
-    setIsJobCodeEditable(true);
-    setIsManualJobName(false);
-  };
-
-  const handleJobNameChange = (event, newValue, reason) => {
-    if (reason === 'input') {
-      setFormData({ ...formData, job_name: newValue });
-      setSelectedExistingProject(null);
-    } else if (reason === 'selectOption') {
-      handleExistingProjectSelect(newValue);
-    } else if (reason === 'clear') {
-      setFormData({ ...formData, job_name: '' });
-      setSelectedExistingProject(null);
-      setIsManualJobName(false);
-    }
-  };
-
-  const toggleManualMode = () => {
-    setIsManualJobName(true);
-    setExistingProjects([]);
-    setSelectedExistingProject(null);
+    setFormData((s) => ({
+      ...s,
+      p_assigned_emp: updated,
+      p_total_cost: updated.reduce((a, e) => a + (e.empAmount || 0), 0),
+      p_total_hours: updated.reduce((a, e) => a + (e.hours || 0), 0),
+    }));
   };
 
   const resetForm = () => {
@@ -1883,22 +241,86 @@ const Projects = () => {
       p_total_cost: 0,
       p_total_hours: 0,
       status: 'Open',
-      job_code: '',
     });
     setGeneratedJobCode('');
-    setPreviousCodes([]);
-    setJobCodeHistory([]);
-    setIsJobCodeEditable(false);
-    setExistingProjects([]);
-    setSelectedExistingProject(null);
-    setIsManualJobName(false);
+    setError('');
   };
 
-  const handleCloseDialog = () => {
-    setOpenDialog(false);
-    setEditingProject(null);
-    setError('');
-    resetForm();
+  const openCreateDialog = () => { resetForm(); setEditingProject(null); setOpenDialog(true); };
+
+  // CRUD handlers
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!formData.p_assigned_emp || formData.p_assigned_emp.length === 0) {
+      alert('Please assign at least one employee.');
+      return;
+    }
+    try {
+      setLoading(true);
+      setError('');
+
+      const cleaned = {
+        ...formData,
+        job_name: formData.job_name?.trim() || '',
+      };
+      if (cleaned.p_manager_id === '') cleaned.p_manager_id = null;
+
+      if (!editingProject && duplicateInCustomer) {
+        setError('Duplicate project name for this customer.');
+        setLoading(false);
+        return;
+      }
+
+      if (editingProject) {
+        await apiCall(`/projects/${editingProject.project_id}`, { method: 'PUT', body: cleaned });
+        showSnackbar('Project updated successfully');
+      } else {
+        await apiCall('/projects', { method: 'POST', body: cleaned });
+        showSnackbar('Project created successfully');
+      }
+
+      setOpenDialog(false);
+      setEditingProject(null);
+      resetForm();
+      await refreshProjects();
+    } catch (err) {
+      setError(err.message || 'Failed to save project');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deletingProject) return;
+    try {
+      setLoading(true);
+      await apiCall(`/projects/${deletingProject.project_id}`, { method: 'DELETE' });
+      showSnackbar('Project deleted successfully');
+      setOpenDeleteDialog(false);
+      setDeletingProject(null);
+      await refreshProjects();
+    } catch (err) {
+      showSnackbar(err.message || 'Failed to delete project', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // actions
+  const handleEdit = (project) => {
+    setEditingProject(project);
+    setFormData({
+      job_name: project.job_name || '',
+      customer_id: project.customer_id || '',
+      p_manager_id: project.p_manager_id || '',
+      p_assigned_emp: Array.isArray(project.p_assigned_emp) ? project.p_assigned_emp : [],
+      p_total_cost: project.p_total_cost || 0,
+      p_total_hours: project.p_total_hours || 0,
+      status: project.status || 'Open',
+    });
+    setGeneratedJobCode(project.pro_code?.code || '');
+    setOpenDialog(true);
+    handleMenuClose();
   };
 
   const handleView = (project) => {
@@ -1912,212 +334,86 @@ const Projects = () => {
     setSelectedProject(null);
   };
 
-  const handleMenuClick = (event, project) => {
-    setAnchorEl(event.currentTarget);
+  const handleHistory = async (project) => {
     setSelectedProject(project);
-  };
-
-  const handleMenuClose = () => {
-    setAnchorEl(null);
-  };
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'Open': return 'primary';
-      case 'In-progress': return 'warning';
-      case 'Completed': return 'success';
-      case 'Archived': return 'default';
-      default: return 'default';
-    }
-  };
-
-  const handleEmployeeAssignment = (selectedEmployees) => {
-    const assignedEmp = selectedEmployees.map(emp => ({
-      employeeId: emp.employee_id,
-      employeeName: emp.emp_name,
-      perHourCharge: parseFloat(emp.per_hours) || 0,
-      hours: 0,
-      empAmount: 0,
-    }));
-    setFormData({ ...formData, p_assigned_emp: assignedEmp });
-  };
-
-  const updateEmployeeHours = (index, hours) => {
-    const updatedEmp = [...formData.p_assigned_emp];
-    const hoursValue = parseFloat(hours) || 0;
-    updatedEmp[index].hours = hoursValue;
-    updatedEmp[index].empAmount = updatedEmp[index].perHourCharge * hoursValue;
-    
-    const totalCost = updatedEmp.reduce((sum, emp) => sum + emp.empAmount, 0);
-    const totalHours = updatedEmp.reduce((sum, emp) => sum + emp.hours, 0);
-    
-    setFormData({ 
-      ...formData, 
-      p_assigned_emp: updatedEmp,
-      p_total_cost: totalCost,
-      p_total_hours: totalHours,
-    });
-  };
-
-  // Fixed submit handler with proper data validation
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    try {
-      setLoading(true);
-      setError('');
-
-      // Validate required fields
-      if (!formData.job_name.trim()) {
-        setError('Job name is required');
-        return;
-      }
-      
-      if (!formData.customer_id) {
-        setError('Customer is required');
-        return;
-      }
-
-      // Clone and clean form data
-      const cleanedFormData = { ...formData };
-
-      // Ensure p_manager_id is null if empty string
-      if (cleanedFormData.p_manager_id === '') {
-        cleanedFormData.p_manager_id = null;
-      }
-
-      // Clean whitespace from job_name
-      cleanedFormData.job_name = cleanedFormData.job_name?.trim();
-
-      // Use custom job code if provided, otherwise use generated
-      if (!cleanedFormData.job_code && !isJobCodeEditable) {
-        cleanedFormData.job_code = generatedJobCode;
-      }
-
-      // Ensure employee assignment data is properly formatted
-      if (cleanedFormData.p_assigned_emp) {
-        cleanedFormData.p_assigned_emp = cleanedFormData.p_assigned_emp.map(emp => ({
-          employeeId: parseInt(emp.employeeId) || emp.employeeId,
-          employeeName: emp.employeeName || '',
-          perHourCharge: parseFloat(emp.perHourCharge) || 0,
-          hours: parseFloat(emp.hours) || 0,
-          empAmount: parseFloat(emp.empAmount) || 0
-        }));
-      }
-
-      // Ensure totals are numbers
-      cleanedFormData.p_total_cost = parseFloat(cleanedFormData.p_total_cost) || 0;
-      cleanedFormData.p_total_hours = parseFloat(cleanedFormData.p_total_hours) || 0;
-      cleanedFormData.customer_id = parseInt(cleanedFormData.customer_id);
-
-      // Check for duplicate project if creating new or if job name/customer changed
-      if (!editingProject || 
-          (editingProject && (editingProject.job_name !== cleanedFormData.job_name || 
-                              editingProject.customer_id !== cleanedFormData.customer_id))) {
-        const isDuplicate = await checkDuplicateProject(
-          cleanedFormData.customer_id,
-          cleanedFormData.job_name,
-          editingProject?.project_id
-        );
-
-        if (isDuplicate) {
-          setError('A project with this name already exists for the selected customer');
-          return;
-        }
-      }
-
-      console.log('Submitting data:', cleanedFormData);
-
-      let data;
-      if (editingProject) {
-        data = await apiCall('PUT', `/projects/${editingProject.project_id}`, cleanedFormData);
-        showSnackbar('Project updated successfully');
-      } else {
-        data = await apiCall('POST', '/projects', cleanedFormData);
-        showSnackbar('Project created successfully');
-      }
-
-      setOpenDialog(false);
-      setEditingProject(null);
-      resetForm();
-      fetchProjects();
-    } catch (error) {
-      console.error('Error saving project:', error);
-      setError(error.message);
-      showSnackbar(error.message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Fixed edit handler to properly parse existing data
-  const handleEdit = (project) => {
-    setEditingProject(project);
-    
-    // Parse existing employee assignments and ensure proper data types
-    const parsedAssignedEmp = Array.isArray(project.p_assigned_emp) 
-      ? project.p_assigned_emp.map(emp => ({
-          employeeId: emp.employeeId,
-          employeeName: emp.employeeName,
-          perHourCharge: parseFloat(emp.perHourCharge) || 0,
-          hours: parseFloat(emp.hours) || 0,
-          empAmount: parseFloat(emp.empAmount) || 0,
-        }))
-      : [];
-
-    setFormData({
-      job_name: project.job_name || '',
-      customer_id: project.customer_id || '',
-      p_manager_id: project.p_manager_id || '',
-      p_assigned_emp: parsedAssignedEmp,
-      p_total_cost: parseFloat(project.p_total_cost) || 0,
-      p_total_hours: parseFloat(project.p_total_hours) || 0,
-      status: project.status || 'Open',
-      job_code: project.pro_code?.code || '',
-    });
-    setGeneratedJobCode(project.pro_code?.code || '');
-    setIsJobCodeEditable(true);
-    setIsManualJobName(true);
-    setOpenDialog(true);
-    handleMenuClose();
-  };
-
-  const exportToCSV = () => {
-    const csvData = filteredProjects.map(project => ({
-      'Job Name': project.job_name,
-      'Job Code': project.pro_code?.code || 'N/A',
-      'Customer': project.cust_name || 'N/A',
-      'Status': project.status,
-      'Total Cost': project.p_total_cost || 0,
-      'Total Hours': project.p_total_hours || 0,
-      'Assigned Employees': Array.isArray(project.p_assigned_emp) ? project.p_assigned_emp.length : 0,
-    }));
-
-    const csvContent = [
-      Object.keys(csvData[0]).join(','),
-      ...csvData.map(row => Object.values(row).join(','))
-    ].join('\n');
-
-    const blob = new Blob([csvContent], { type: 'text/csv' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'projects.csv';
-    a.click();
-    window.URL.revokeObjectURL(url);
+    await fetchProjectHistory(project.customer_id, project.job_name);
+    setOpenHistoryDialog(true);
+    handleMenuClose(false);
   };
 
   const clearFilters = () => {
-    setFilters({ status: '', customer: '' });
+    setFilters({ status: '', customer: '', project: '' });
     setSearchTerm('');
-    setFilteredProjects(projects);
   };
 
-  const canEdit = user?.role === 'Admin' || user?.role === 'Principal';
-  const canCreate = user?.role === 'Admin';
-  const canDelete = user?.role === 'Admin';
+  const exportToCSV = () => {
+    try {
+      if (!filteredProjects.length) {
+        showSnackbar('Nothing to export', 'info');
+        return;
+      }
+      const rows = filteredProjects.map((p) => ({
+        'Job Name (Project Name)': p.job_name || '',
+        'Job Code': p.pro_code?.code || 'N/A',
+        Customer: p.cust_name || 'N/A',
+        Status: p.status,
+        'Total Cost': p.p_total_cost || 0,
+        'Total Hours': p.p_total_hours || 0,
+        'Assigned Employees': Array.isArray(p.p_assigned_emp) ? p.p_assigned_emp.length : 0,
+      }));
+      const headers = Object.keys(rows[0]).join(',');
+      const body = rows.map((r) => Object.values(r).join(',')).join('\n');
+      const blob = new Blob([`${headers}\n${body}`], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'projects.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      showSnackbar('Failed to export CSV', 'error');
+    }
+  };
+
+  // Is there an existing project with the same job_name for the chosen customer?
+  const duplicateInCustomer = useMemo(() => {
+    const name = (formData.job_name || '').trim().toLowerCase();
+    const cust = String(formData.customer_id || '');
+    if (!name || !cust) return null;
+
+    const found = projects.find(
+      (p) =>
+        String(p.customer_id) === cust &&
+        (p.job_name || '').trim().toLowerCase() === name
+    );
+
+    // If we are editing that very same record, don't treat it as a duplicate
+    if (found && editingProject && found.project_id === editingProject.project_id) {
+      return null;
+    }
+    return found || null;
+  }, [projects, formData.job_name, formData.customer_id, editingProject]);
+
+  const editFromDuplicate = () => {
+    if (!duplicateInCustomer) return;
+    const p = duplicateInCustomer;
+
+    setEditingProject(p);
+    setFormData({
+      job_name: p.job_name || '',
+      customer_id: p.customer_id || '',
+      p_manager_id: p.p_manager_id || '',
+      p_assigned_emp: Array.isArray(p.p_assigned_emp) ? p.p_assigned_emp : [],
+      p_total_cost: p.p_total_cost || 0,
+      p_total_hours: p.p_total_hours || 0,
+      status: p.status || 'Open',
+    });
+    setGeneratedJobCode(p.pro_code?.code || '');
+    showSnackbar('Opened existing project in Edit mode', 'info');
+  };
 
   return (
-    <Box>   
+    <Box>
       {/* Action Bar */}
       <Card sx={{ mb: 3 }}>
         <CardContent>
@@ -2129,48 +425,27 @@ const Projects = () => {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 InputProps={{
-                  startAdornment: <Search sx={{ mr: 1, color: 'text.secondary' }} />,
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Search fontSize="small" />
+                    </InputAdornment>
+                  ),
                 }}
               />
             </Grid>
             <Grid item xs={12} md={8}>
               <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                <Button 
-                  startIcon={<FilterList />} 
-                  variant="outlined"
-                  onClick={() => setOpenFilterDialog(true)}
-                >
+                <Button startIcon={<FilterList />} variant="outlined" onClick={() => setFilters((f) => ({ ...f, showFilters: !f.showFilters }))}>
                   FILTERS
-                  {(filters.status || filters.customer) && (
-                    <>
-                      {filters.status && <Chip label={filters.status} size="small" sx={{ ml: 1 }} />}
-                      {filters.customer && <Chip label={(() => {
-                        const c = customers.find(cu => String(cu.customer_id) === String(filters.customer));
-                        return c ? c.cust_name : filters.customer;
-                      })()} size="small" sx={{ ml: 1 }} />}
-                    </>
-                  )}
                 </Button>
-                <Button 
-                  startIcon={<Clear />} 
-                  variant="outlined"
-                  onClick={clearFilters}
-                >
+                <Button startIcon={<Clear />} variant="outlined" onClick={clearFilters}>
                   CLEAR
                 </Button>
-                <Button 
-                  startIcon={<FileDownload />} 
-                  variant="outlined"
-                  onClick={exportToCSV}
-                >
+                <Button startIcon={<FileDownload />} variant="outlined" onClick={exportToCSV}>
                   EXPORT CSV
                 </Button>
                 {canCreate && (
-                  <Button
-                    startIcon={<Add />}
-                    variant="contained"
-                    onClick={() => setOpenDialog(true)}
-                  >
+                  <Button startIcon={<Add />} variant="contained" onClick={openCreateDialog}>
                     ADD PROJECT
                   </Button>
                 )}
@@ -2178,142 +453,141 @@ const Projects = () => {
             </Grid>
           </Grid>
 
-          {/* Filter Dialog */}
-          <Dialog open={openFilterDialog} onClose={() => setOpenFilterDialog(false)} maxWidth="xs" fullWidth>
-            <DialogTitle>Filter Projects</DialogTitle>
-            <DialogContent dividers>
-              <Grid container spacing={2}>
-                <Grid item xs={12}>
-                  <FormControl fullWidth size="small">
-                    <InputLabel>Status</InputLabel>
-                    <Select
-                      value={filters.status}
-                      onChange={e => setFilters(f => ({ ...f, status: e.target.value }))}
-                      label="Status"
-                    >
-                      <MenuItem value="">All Statuses</MenuItem>
-                      <MenuItem value="Open">Open</MenuItem>
-                      <MenuItem value="In-progress">In Progress</MenuItem>
-                      <MenuItem value="Completed">Completed</MenuItem>
-                      <MenuItem value="Archived">Archived</MenuItem>
-                    </Select>
-                  </FormControl>
-                </Grid>
-                <Grid item xs={12}>
-                  <FormControl fullWidth size="small">
-                    <InputLabel>Customer</InputLabel>
-                    <Select
-                      value={filters.customer}
-                      onChange={e => setFilters(f => ({ ...f, customer: e.target.value }))}
-                      label="Customer"
-                    >
-                      <MenuItem value="">All Customers</MenuItem>
-                      {customers.map((customer) => (
-                        <MenuItem key={customer.customer_id} value={customer.customer_id}>
-                          {customer.cust_name}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                </Grid>
+          {filters.showFilters && (
+            <Grid container spacing={2} sx={{ mt: 2 }}>
+              {/* <Grid item xs={12} sm={4}>
+                <FormControl fullWidth size="small">
+                  <InputLabel>Job name</InputLabel>
+                  <Select
+                    value={filters.project || ''}
+                    onChange={(e) => setFilters((f) => ({ ...f, project: e.target.value }))}
+                    label="Project"
+                  >
+                    <MenuItem value="">All Job Names</MenuItem>
+                    {projects.map((project) => (
+                      <MenuItem key={project.project_id} value={project.project_id}>
+                        {project.job_name}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              </Grid> */}
+              <Grid item xs={12} sm={4}>
+  <FormControl fullWidth size="small">
+    <InputLabel>Job Name</InputLabel>
+    <Select 
+    label="Job Name"
+      value={filters.job_name || ''}
+      onChange={(e) => setFilters((f) => ({ ...f, job_name: e.target.value }))} 
+    >
+      <MenuItem value="">All Job Names</MenuItem>
+      {projects.map((project) => (
+        <MenuItem key={project.project_id} value={project.project_id}>
+          {project.job_name}
+        </MenuItem>
+      ))}
+    </Select>
+  </FormControl>
+</Grid>
+
+
+              <Grid item xs={12} md={4}>
+                <FormControl fullWidth size="small">
+                  <InputLabel id="customer-label">Customer</InputLabel>
+                  <Select
+                    labelId="customer-label"
+                    label="Customer"
+                    value={filters.customer}
+                    onChange={(e) => setFilters((f) => ({ ...f, customer: e.target.value }))}
+                  >
+                    <MenuItem value="">All Customers</MenuItem>
+                    {customers.map((c) => (
+                      <MenuItem key={c.customer_id} value={c.customer_id}>
+                        {c.cust_name}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
               </Grid>
-            </DialogContent>
-            <DialogActions>
-              <Button onClick={() => setOpenFilterDialog(false)}>Close</Button>
-              <Button onClick={() => { setFilters({ status: '', customer: '' }); setOpenFilterDialog(false); }}>Clear</Button>
-            </DialogActions>
-          </Dialog>
+
+              <Grid item xs={12} md={4}>
+                <FormControl fullWidth size="small">
+                  <InputLabel id="status-label">Status</InputLabel>
+                  <Select
+                    labelId="status-label"
+                    label="Status"
+                    value={filters.status}
+                    onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}
+                  >
+                    <MenuItem value="">All Statuses</MenuItem>
+                    <MenuItem value="Open">Open</MenuItem>
+                    <MenuItem value="In-progress">In Progress</MenuItem>
+                    <MenuItem value="Completed">Completed</MenuItem>
+                  </Select>
+                </FormControl>
+              </Grid>
+            </Grid>
+          )}
         </CardContent>
       </Card>
 
-      {/* Project Stats */}
+      {/* Stats */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <Card>
-            <CardContent>
-              <Stack direction="row" alignItems="center" spacing={2}>
-                <Work color="primary" />
-                <Box>
-                  <Typography variant="h6">{projects.length}</Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Total Projects
-                  </Typography>
-                </Box>
-              </Stack>
-            </CardContent>
-          </Card>
+          <Card><CardContent>
+            <Stack direction="row" alignItems="center" spacing={2}>
+              <Work color="primary" />
+              <Box>
+                <Typography variant="h6">{projects.length}</Typography>
+                <Typography variant="body2" color="text.secondary">Total Jobs</Typography>
+              </Box>
+            </Stack>
+          </CardContent></Card>
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <Card>
-            <CardContent>
-              <Stack direction="row" alignItems="center" spacing={2}>
-                <Schedule color="warning" />
-                <Box>
-                  <Typography variant="h6">
-                    {projects.filter(p => p.status === 'In-progress').length}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    In Progress
-                  </Typography>
-                </Box>
-              </Stack>
-            </CardContent>
-          </Card>
+          <Card><CardContent>
+            <Stack direction="row" alignItems="center" spacing={2}>
+              <Schedule color="warning" />
+              <Box>
+                <Typography variant="h6">{projects.filter((p) => p.status === 'In-progress').length}</Typography>
+                <Typography variant="body2" color="text.secondary">In Progress</Typography>
+              </Box>
+            </Stack>
+          </CardContent></Card>
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <Card>
-            <CardContent>
-              <Stack direction="row" alignItems="center" spacing={2}>
-                <Assignment color="success" />
-                <Box>
-                  <Typography variant="h6">
-                    {projects.filter(p => p.status === 'Completed').length}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Completed
-                  </Typography>
-                </Box>
-              </Stack>
-            </CardContent>
-          </Card>
+          <Card><CardContent>
+            <Stack direction="row" alignItems="center" spacing={2}>
+              <Assignment color="success" />
+              <Box>
+                <Typography variant="h6">{projects.filter((p) => p.status === 'Completed').length}</Typography>
+                <Typography variant="body2" color="text.secondary">Completed</Typography>
+              </Box>
+            </Stack>
+          </CardContent></Card>
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <Card>
-            <CardContent>
-              <Stack direction="row" alignItems="center" spacing={2}>
-                <AttachMoney color="info" />
-                <Box>
-                  <Typography variant="h6">
-                    {'$' +
-                      (projects && Array.isArray(projects)
-                        ? projects
-                            .reduce(
-                              (sum, p) =>
-                                sum + (parseFloat(p.p_total_cost) || 0),
-                              0
-                            )
-                            .toFixed(0)
-                        : '0')}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Total Value
-                  </Typography>
-                </Box>
-              </Stack>
-            </CardContent>
-          </Card>
+          <Card><CardContent>
+            <Stack direction="row" alignItems="center" spacing={2}>
+              <AttachMoney color="info" />
+              <Box>
+                <Typography variant="h6">{money(sum(projects, (p) => p.p_total_cost))}</Typography>
+                <Typography variant="body2" color="text.secondary">Total Value</Typography>
+              </Box>
+            </Stack>
+          </CardContent></Card>
         </Grid>
       </Grid>
 
-      {/* Project Count */}
+      {/* Count */}
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         Showing {filteredProjects.length} of {projects.length} projects
       </Typography>
 
-      {/* Projects Table */}
+      {/* Table */}
       <Card>
         <TableContainer>
-          <Table component={Paper} sx={{ maxHeight: 400, overflowY: 'auto' }}>
+          <Table>
             <TableHead>
               <TableRow>
                 <TableCell>Job name</TableCell>
@@ -2328,75 +602,41 @@ const Projects = () => {
             </TableHead>
             <TableBody>
               {loading ? (
-                <TableRow>
-                  <TableCell colSpan={8} align="center">
-                    <CircularProgress />
-                  </TableCell>
-                </TableRow>
+                <TableRow><TableCell colSpan={8} align="center"><CircularProgress /></TableCell></TableRow>
               ) : filteredProjects.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} align="center">
-                    <Typography variant="body2" color="text.secondary">
-                      No projects found
-                    </Typography>
+                    <Typography variant="body2" color="text.secondary">No projects found</Typography>
                   </TableCell>
                 </TableRow>
               ) : (
                 filteredProjects
                   .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
-                  .map((project) => (
-                    <TableRow key={project.project_id} hover>
+                  .map((p) => (
+                    <TableRow key={p.project_id} hover>
                       <TableCell>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                           <Work color="primary" />
                           <Box>
-                            <Typography variant="body2" fontWeight="medium">
-                              {project.job_name}
-                            </Typography>
+                            <Typography variant="body2" fontWeight="medium">{p.job_name}</Typography>
                             <Typography variant="caption" color="text.secondary">
-                              Created {new Date(project.cdt).toLocaleDateString()}
+                              {p.cdt ? `Created ${new Date(p.cdt).toLocaleDateString()}` : ''}
                             </Typography>
                           </Box>
                         </Box>
                       </TableCell>
+                      <TableCell><Chip label={p.pro_code?.code || 'N/A'} size="small" variant="outlined" /></TableCell>
+                      <TableCell>{p.cust_name || 'N/A'}</TableCell>
+                      <TableCell><Chip label={p.status} color={STATUS_COLORS[p.status] || 'default'} size="small" /></TableCell>
+                      <TableCell><Typography variant="body2" fontWeight="medium">{money(p.p_total_cost)}</Typography></TableCell>
+                      <TableCell><Typography variant="body2">{p.p_total_hours || 0}h</Typography></TableCell>
                       <TableCell>
-                        <Chip
-                          label={project.pro_code?.code || 'N/A'}
-                          size="small"
-                          variant="outlined"
-                        />
-                      </TableCell>
-                      <TableCell>{project.cust_name || 'N/A'}</TableCell>
-                      <TableCell>
-                        <Chip
-                          label={project.status}
-                          color={getStatusColor(project.status)}
-                          size="small"
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <Typography  variant="body2" fontWeight="medium">
-                          ${project.p_total_cost}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>
-                        <Typography variant="body2">
-                          {project.p_total_hours || 0}h
-                        </Typography>
-                      </TableCell>
-                      <TableCell>
-                        <Badge 
-                          badgeContent={Array.isArray(project.p_assigned_emp) ? project.p_assigned_emp.length : 0}
-                          color="primary"
-                        >
+                        <Badge badgeContent={Array.isArray(p.p_assigned_emp) ? p.p_assigned_emp.length : 0} color="primary">
                           <People />
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <IconButton
-                          size="small"
-                          onClick={(e) => handleMenuClick(e, project)}
-                        >
+                        <IconButton size="small" onClick={(e) => handleMenuClick(e, p)} aria-label="project actions">
                           <MoreVert />
                         </IconButton>
                       </TableCell>
@@ -2410,424 +650,176 @@ const Projects = () => {
           component="div"
           count={filteredProjects.length}
           page={page}
-          onPageChange={(e, newPage) => setPage(newPage)}
+          onPageChange={(_, newPage) => setPage(newPage)}
           rowsPerPage={rowsPerPage}
-          onRowsPerPageChange={(e) => setRowsPerPage(parseInt(e.target.value, 10))}
+          onRowsPerPageChange={(e) => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); }}
         />
       </Card>
 
       {/* Context Menu */}
-      <Menu
-        anchorEl={anchorEl}
-        open={Boolean(anchorEl)}
-        onClose={handleMenuClose}
-      > 
+      <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={() => handleMenuClose()}>
         <MenuItem onClick={() => handleView(selectedProject)}>
-          <ListItemIcon>
-            <Visibility fontSize="small" />
-          </ListItemIcon>
+          <ListItemIcon><Visibility fontSize="small" /></ListItemIcon>
           <ListItemText>View Details</ListItemText>
         </MenuItem>
-
         {canEdit && (
           <MenuItem onClick={() => handleEdit(selectedProject)}>
-            <ListItemIcon>
-              <Edit fontSize="small" />
-            </ListItemIcon>
+            <ListItemIcon><Edit fontSize="small" /></ListItemIcon>
             <ListItemText>Edit Project</ListItemText>
           </MenuItem>
         )}
         <MenuItem onClick={() => handleHistory(selectedProject)}>
-          <ListItemIcon>
-            <History fontSize="small" />
-          </ListItemIcon>
+          <ListItemIcon><History fontSize="small" /></ListItemIcon>
           <ListItemText>View History</ListItemText>
         </MenuItem>
         {canDelete && (
           <>
             <Divider />
-            <MenuItem onClick={() => handleDeleteClick(selectedProject)} sx={{ color: 'error.main' }}>
-              <ListItemIcon>
-                <Delete fontSize="small" color="error" />
-              </ListItemIcon>
+            <MenuItem
+              onClick={() => { setDeletingProject(selectedProject); setOpenDeleteDialog(true); handleMenuClose(); }}
+              sx={{ color: 'error.main' }}
+            >
+              <ListItemIcon><Delete fontSize="small" color="error" /></ListItemIcon>
               <ListItemText>Delete Project</ListItemText>
-            </MenuItem>
-            <MenuItem onClick={() => handleArchive(selectedProject)} sx={{ color: 'warning.main' }}>
-              <ListItemIcon>
-                <Archive fontSize="small" color="warning" />
-              </ListItemIcon>
-              <ListItemText>Archive Project</ListItemText>
             </MenuItem>
           </>
         )}
       </Menu>
 
-      {/* Add/Edit Project Dialog */} 
-      <Dialog open={openDialog} onClose={handleCloseDialog} maxWidth="lg" fullWidth>
+      {/* Add/Edit Dialog */}
+      <Dialog open={openDialog} onClose={() => setOpenDialog(false)} maxWidth="lg" fullWidth>
         <form onSubmit={handleSubmit}>
           <DialogTitle>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               {editingProject ? 'Edit Project' : 'Add New Project'}
-              <IconButton onClick={handleCloseDialog}>
-                <Close />
-              </IconButton>
+              <IconButton onClick={() => setOpenDialog(false)}><Close /></IconButton>
             </Box>
           </DialogTitle>
 
           <DialogContent dividers>
+            {(!isFormValid && formData.p_assigned_emp.length > 0) && (
+              <Alert severity="warning" sx={{ mb: 2 }}>
+                Please fix errors: employee rate and hours must be greater than 0.
+              </Alert>
+            )}
             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
             <Grid container spacing={2}>
-              {/* LEFT COLUMN: Core Fields */}
+              {/* LEFT */}
               <Grid item xs={12} md={6}>
                 <Grid container spacing={2}>
-                  {/* Updated Job Name Field with Searchable Dropdown */}
-                  <Grid item xs={12}>
-                    <Box sx={{ position: 'relative' }}>
-                      <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>
-                        {!isManualJobName && !editingProject && (
-                          <Autocomplete
-                            fullWidth
-                            freeSolo
-                            options={existingProjects}
-                            getOptionLabel={(option) => 
-                              typeof option === 'string' ? option : option.job_name || ''
-                            }
-                            value={selectedExistingProject || formData.job_name}
-                            onInputChange={handleJobNameChange}
-                            onChange={(event, newValue) => {
-                              if (newValue && typeof newValue === 'object') {
-                                handleExistingProjectSelect(newValue);
-                              }
-                            }}
-                            renderOption={(props, option) => (
-                              <Box component="li" {...props}>
-                                <Box sx={{ flexGrow: 1 }}>
-                                  <Typography variant="body2" fontWeight="medium">
-                                    {option.job_name}
-                                  </Typography>
-                                  <Typography variant="caption" color="text.secondary">
-                                    Code: {option.pro_code?.code || 'N/A'} | 
-                                    Customer: {option.cust_name} | 
-                                    Status: {option.status}
-                                  </Typography>
-                                </Box>
-                              </Box>
-                            )}
-                            renderInput={(params) => (
-                              <TextField
-                                {...params}
-                                label="Job Name"
-                                required
-                                size="small"
-                                InputProps={{
-                                  ...params.InputProps,
-                                  endAdornment: (
-                                    <>
-                                      {existingProjects.length > 0 && (
-                                        <InputAdornment position="end">
-                                          <Chip 
-                                            label={`${existingProjects.length} found`} 
-                                            size="small" 
-                                            color="info" 
-                                            variant="outlined" 
-                                          />
-                                        </InputAdornment>
-                                      )}
-                                      {params.InputProps.endAdornment}
-                                    </>
-                                  )
-                                }}
-                              />
-                            )}
-                            noOptionsText="No existing projects found"
-                            loadingText="Searching projects..."
-                          />
-                        )}
-                        
-                        {(isManualJobName || editingProject) && (
-                          <TextField
-                            fullWidth
-                            label="Job Name"
-                            value={formData.job_name}
-                            onChange={(e) => {
-                              setFormData({ ...formData, job_name: e.target.value });
-                              setSelectedExistingProject(null);
-                            }}
-                            required
-                            size="small"
-                          />
-                        )}
-
-                        {!editingProject && (
-                          <Tooltip title={isManualJobName ? "Switch to search mode" : "Create new project manually"}>
-                            <IconButton
-                              onClick={toggleManualMode}
-                              color={isManualJobName ? "primary" : "default"}
-                              size="small"
-                            >
-                              <CreateNewFolder />
-                            </IconButton>
-                          </Tooltip>
-                        )}
-                      </Box>
-                      
-                      {/* Manual Mode Indicator */}
-                      {isManualJobName && !editingProject && (
-                        <Alert 
-                          severity="info" 
-                          sx={{ mb: 1 }}
-                          action={
-                            <IconButton
-                              size="small"
-                              onClick={() => {
-                                setIsManualJobName(false);
-                                setFormData({ ...formData, job_name: '' });
-                              }}
-                            >
-                              <Close fontSize="small" />
-                            </IconButton>
-                          }
-                        >
-                          <Typography variant="body2">
-                            Manual mode: Creating new project name
-                          </Typography>
-                        </Alert>
-                      )}
-                      
-                      {/* Selected Existing Project Display */}
-                      {selectedExistingProject && (
-                        <Alert 
-                          severity="success" 
-                          sx={{ mb: 1 }}
-                          action={
-                            <IconButton
-                              size="small"
-                              onClick={() => {
-                                setSelectedExistingProject(null);
-                                setFormData({ 
-                                  ...formData, 
-                                  job_name: '',
-                                  customer_id: '',
-                                  job_code: ''
-                                });
-                                setGeneratedJobCode('');
-                                setIsManualJobName(false);
-                              }}
-                            >
-                              <Close fontSize="small" />
-                            </IconButton>
-                          }
-                        >
-                          <Typography variant="body2">
-                            Using existing project: <strong>{selectedExistingProject.job_name}</strong>
-                          </Typography>
-                          <Typography variant="caption" display="block">
-                            Code: {selectedExistingProject.pro_code?.code} | 
-                            Customer: {selectedExistingProject.cust_name} | 
-                            Status: {selectedExistingProject.status}
-                          </Typography>
-                        </Alert>
-                      )}
-                    </Box>
-                  </Grid>
-                  
                   <Grid item xs={12}>
                     <FormControl fullWidth size="small" required>
-                      <InputLabel>Customer</InputLabel>
+                      <InputLabel id="customer-select-label">Customer</InputLabel>
                       <Select
-                        value={formData.customer_id}
+                        labelId="customer-select-label"
                         label="Customer"
-                        onChange={e => setFormData({ ...formData, customer_id: e.target.value })}
+                        value={formData.customer_id}
+                        onChange={(e) => setFormData((s) => ({ ...s, customer_id: e.target.value }))}
                       >
-                        {customers.map(c => (
-                          <MenuItem key={c.customer_id} value={c.customer_id}>{c.cust_name}</MenuItem>
-                        ))}
-                      </Select>
-                    </FormControl> 
-                  </Grid>
-
-                  {/* Project Manager Field - ADDED */}
-                  <Grid item xs={12}>
-                    <FormControl fullWidth size="small">
-                      <InputLabel>Project Manager</InputLabel>
-                      <Select
-                        value={formData.p_manager_id}
-                        label="Project Manager"
-                        onChange={e => setFormData({ ...formData, p_manager_id: e.target.value })}
-                      >
-                        <MenuItem value="">No Manager Assigned</MenuItem>
-                        {users.map(u => (
-                          <MenuItem key={u.user_id} value={u.user_id}>{u.name}</MenuItem>
+                        {customers.map((c) => (
+                          <MenuItem key={c.customer_id} value={c.customer_id}>
+                            {c.cust_name}
+                          </MenuItem>
                         ))}
                       </Select>
                     </FormControl>
                   </Grid>
 
-                  {/* Job Code Field - Now Editable */}
+                  {/* Job Name at top (also Project Name) */}
+                  <Grid item xs={12}>
+                    <TextField
+                      fullWidth
+                      label="Job Name"
+                      value={formData.job_name}
+                      onChange={(e) => setFormData((s) => ({ ...s, job_name: e.target.value }))}
+                      required
+                      size="small"
+                      error={Boolean(duplicateInCustomer)}
+                      helperText={
+                        duplicateInCustomer
+                          ? 'Duplicate under this customer — choose a different name or edit existing.'
+                          : 'This is used as the project name and must be unique per customer.'
+                      }
+                    />
+
+                    {duplicateInCustomer && (
+                      <Alert
+                        severity="info"
+                        sx={{ mt: 1 }}
+                        action={
+                          <Button onClick={editFromDuplicate} color="inherit" size="small" variant="outlined">
+                            Edit existing
+                          </Button>
+                        }
+                      >
+                        A project with this name already exists for the selected customer.
+                        You can edit the existing project or choose a different name.
+                      </Alert>
+                    )}
+                  </Grid>
+
                   <Grid item xs={12}>
                     <TextField
                       fullWidth
                       size="small"
                       label="Job Code"
-                      value={formData.job_code}
-                      onChange={e => {
-                        setFormData({ ...formData, job_code: e.target.value });
-                        setIsJobCodeEditable(true);
-                      }}
+                      value={generatedJobCode}
                       InputProps={{
-                        endAdornment: (
+                        readOnly: true,
+                        endAdornment: generatedJobCode ? (
                           <InputAdornment position="end">
-                            <Tooltip title="Toggle auto-generation">
-                              <IconButton
-                                size="small"
-                                onClick={() => {
-                                  if (isJobCodeEditable) {
-                                    setIsJobCodeEditable(false);
-                                    if (formData.customer_id && formData.job_name && !selectedExistingProject) {
-                                      generateJobCode(formData.customer_id, formData.job_name);
-                                    }
-                                  } else {
-                                    setIsJobCodeEditable(true);
-                                  }
-                                }}
-                                disabled={!!selectedExistingProject}
-                              >
-                                <Code color={isJobCodeEditable ? 'primary' : 'action'} />
-                              </IconButton>
-                            </Tooltip>
+                            {nextCodeLoading ? (
+                              <CircularProgress size={16} />
+                            ) : (
+                              <Chip label="From server" size="small" color="primary" variant="outlined" />
+                            )}
                           </InputAdornment>
-                        )
+                        ) : null,
                       }}
                       helperText={
-                        selectedExistingProject 
-                          ? "Using code from selected existing project"
-                          : isJobCodeEditable 
-                          ? "Custom job code (click code icon to auto-generate)" 
-                          : "Auto-generated (click code icon to edit manually)"
+                        editingProject
+                          ? 'Version suffix added by server on update'
+                          : 'Calculated from selected customer (e.g., CustomerCode.NextJobCode)'
                       }
                     />
-                    
-                    {/* Display current code prominently */}
-                    {formData.job_code && (
-                      <Box sx={{ mt: 1, p: 1, bgcolor: 'primary.50', borderRadius: 1, border: '1px solid', borderColor: 'primary.200' }}>
-                        <Typography variant="body2" color="primary.main">
-                          <Code fontSize="small" sx={{ mr: 1, verticalAlign: 'middle' }} />
-                          Current Code: <strong>{formData.job_code}</strong>
-                        </Typography>
-                        {selectedExistingProject && (
-                          <Typography variant="caption" color="text.secondary" display="block">
-                            From existing project: {selectedExistingProject.job_name}
-                          </Typography>
-                        )}
-                      </Box>
-                    )}
                   </Grid>
-
-                  {/* Job Code History - Enhanced Display */}
-                  {jobCodeHistory.length > 0 && !selectedExistingProject && (
-                    <Grid item xs={12}>
-                      <Accordion>
-                        <AccordionSummary expandIcon={<ExpandMore />}>
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <Timeline color="info" />
-                            <Typography variant="subtitle2">
-                              Job Code History ({jobCodeHistory.length} versions)
-                            </Typography>
-                          </Box>
-                        </AccordionSummary>
-                        <AccordionDetails>
-                          <Box sx={{ maxHeight: 200, overflowY: 'auto' }}>
-                            {jobCodeHistory
-                              .sort((a, b) => new Date(b.created_date) - new Date(a.created_date))
-                              .map((codeEntry, index) => (
-                              <Box
-                                key={index}
-                                sx={{
-                                  p: 1,
-                                  mb: 1,
-                                  bgcolor: 'grey.50',
-                                  borderRadius: 1,
-                                  border: formData.job_code === codeEntry.code ? '2px solid' : '1px solid',
-                                  borderColor: formData.job_code === codeEntry.code ? 'primary.main' : 'grey.200',
-                                  cursor: 'pointer',
-                                  '&:hover': { bgcolor: 'grey.100' }
-                                }}
-                                onClick={() => {
-                                  setFormData({ ...formData, job_code: codeEntry.code });
-                                  setIsJobCodeEditable(true);
-                                }}
-                              >
-                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                  <Typography variant="body2" fontWeight="medium">
-                                    {codeEntry.code}
-                                  </Typography>
-                                  <Chip
-                                    size="small"
-                                    label={index === 0 ? 'Latest' : `v${jobCodeHistory.length - index}`}
-                                    color={index === 0 ? 'success' : 'default'}
-                                  />
-                                </Box>
-                                <Typography variant="caption" color="text.secondary">
-                                  Created: {new Date(codeEntry.created_date).toLocaleDateString()} | 
-                                  Project ID: {codeEntry.project_id} | 
-                                  Status: {codeEntry.status}
-                                </Typography>
-                              </Box>
-                            ))}
-                          </Box>
-                          <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-                            Click on any code to use it. Latest version is shown first.
-                          </Typography>
-                        </AccordionDetails>
-                      </Accordion>
-                    </Grid>
-                  )}
- 
 
                   <Grid item xs={12}>
                     <FormControl fullWidth size="small">
-                      <InputLabel>Status</InputLabel>
+                      <InputLabel id="status-select-label">Status</InputLabel>
                       <Select
-                        value={formData.status}
+                        labelId="status-select-label"
                         label="Status"
-                        onChange={e => setFormData({ ...formData, status: e.target.value })}
+                        value={formData.status}
+                        onChange={(e) => setFormData((s) => ({ ...s, status: e.target.value }))}
                       >
                         <MenuItem value="Open">Open</MenuItem>
                         <MenuItem value="In-progress">In Progress</MenuItem>
                         <MenuItem value="Completed">Completed</MenuItem>
-                        <MenuItem value="Archived">Archived</MenuItem>
                       </Select>
                     </FormControl>
                   </Grid>
                 </Grid>
               </Grid>
 
-              {/* RIGHT COLUMN: Employee Search + Assignment */}
+              {/* RIGHT */}
               <Grid item xs={12} md={6}>
-                <Typography variant="subtitle1" gutterBottom>
-                  Assign Employees
-                </Typography>
+                <Typography variant="subtitle1" gutterBottom>Assign Employees</Typography>
+
                 <Autocomplete
                   multiple
                   options={employees}
-                  getOptionLabel={opt => `${opt.emp_name} — ${opt.emp_designation}`}
-                  value={employees.filter(emp =>
-                    formData.p_assigned_emp.some(a => a.employeeId === emp.employee_id)
+                  getOptionLabel={(opt) => `${opt.emp_name} — ${opt.emp_designation}`}
+                  value={employees.filter((emp) =>
+                    formData.p_assigned_emp.some((a) => a.employeeId === emp.employee_id)
                   )}
-                  onChange={(e, newList) => handleEmployeeAssignment(newList)}
-                  renderInput={params => (
-                    <TextField
-                      {...params}
-                      size="small"
-                      placeholder="Search employees..."
-                    />
-                  )}
+                  onChange={(_, list) => handleEmployeeAssignment(list)}
+                  renderInput={(params) => <TextField {...params} size="small" placeholder="Search employees..." />}
                   sx={{ mb: 2 }}
                 />
 
-                {/* Hours Table will update as employees are added */}
-                <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 200 }}>
+                <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 220 }}>
                   <Table size="small" stickyHeader>
                     <TableHead>
                       <TableRow>
@@ -2838,60 +830,56 @@ const Projects = () => {
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {formData.p_assigned_emp.map((emp, idx) => (
-                        <TableRow key={emp.employeeId}>
-                          <TableCell>{emp.employeeName}</TableCell>
-                          <TableCell>${emp.perHourCharge}</TableCell>
-                          <TableCell>
-                            <TextField
-                              type="number"
-                              size="small"
-                              value={emp.hours}
-                              onChange={e => updateEmployeeHours(idx, e.target.value)}
-                              inputProps={{ min: 0, step: 0.5 }}
-                              sx={{ width: 80 }}
-                            />
-                          </TableCell>
-                          <TableCell>${emp.empAmount.toFixed(2)}</TableCell>
-                        </TableRow>
-                      ))}
+                      {formData.p_assigned_emp.map((emp, idx) => {
+                        const errs = employeeErrors[idx] || {};
+                        return (
+                          <TableRow key={emp.employeeId}>
+                            <TableCell>{emp.employeeName}</TableCell>
+                            <TableCell>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <Typography variant="body2">{money(emp.perHourCharge)}</Typography>
+                                {errs.rateInvalid && <Chip size="small" label="Invalid" color="error" variant="outlined" />}
+                              </Box>
+                            </TableCell>
+                            <TableCell>
+                              <TextField
+                                type="number"
+                                size="small"
+                                value={emp.hours}
+                                onChange={(e) => updateEmployeeHours(idx, e.target.value)}
+                                inputProps={{ min: 0, step: 0.5 }}
+                                sx={{ width: 100 }}
+                                error={Boolean(errs.hoursInvalid)}
+                                helperText={errs.hoursInvalid ? 'Must be > 0' : ''}
+                              />
+                            </TableCell>
+                            <TableCell>{money(emp.empAmount)}</TableCell>
+                          </TableRow>
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 </TableContainer>
               </Grid>
             </Grid>
 
-            {/* BOTTOM ROW: Totals */}
+            {/* Totals */}
             <Grid container spacing={2} sx={{ mt: 2 }}>
               <Grid item xs={12} md={6}>
-                <TextField
-                  fullWidth
-                  size="small"
-                  label="Total Hours" 
-                  value={formData.p_total_hours}
-                  InputProps={{ readOnly: true }}
-                />
+                <TextField fullWidth size="small" label="Total Hours" value={formData.p_total_hours} InputProps={{ readOnly: true }} />
               </Grid>
               <Grid item xs={12} md={6}>
-                <TextField
-                  fullWidth
-                  size="small"
-                  label="Total Cost"
-                  value={`${formData.p_total_cost.toFixed(2)}`}
-                  InputProps={{ readOnly: true }}
-                />
+                <TextField fullWidth size="small" label="Total Cost" value={money(formData.p_total_cost)} InputProps={{ readOnly: true }} />
               </Grid>
             </Grid>
           </DialogContent>
 
           <DialogActions>
-            <Button onClick={handleCloseDialog} variant="outlined">
-              Cancel
-            </Button>
+            <Button onClick={() => setOpenDialog(false)} variant="outlined">Cancel</Button>
             <Button
               type="submit"
               variant="contained"
-              disabled={loading}
+              disabled={loading || !isFormValid || Boolean(duplicateInCustomer)}
               startIcon={loading ? <CircularProgress size={20} /> : null}
             >
               {editingProject ? 'Update Project' : 'Create Project'}
@@ -2900,17 +888,29 @@ const Projects = () => {
         </form>
       </Dialog>
 
-      {/* View Project Dialog */}
-      <Dialog
-        open={openViewDialog}
-        onClose={handleCloseView}
-        maxWidth="md"
-        fullWidth
-      >
+      {/* Delete Confirmation */}
+      <Dialog open={openDeleteDialog} onClose={() => setOpenDeleteDialog(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>Confirm Delete</DialogTitle>
+        <DialogContent>
+          <Typography>Are you sure you want to delete the project "{deletingProject?.job_name}"?</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            This action cannot be undone and will permanently remove all project data.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setOpenDeleteDialog(false)}>Cancel</Button>
+          <Button onClick={handleDelete} color="error" variant="contained" disabled={loading} startIcon={loading ? <CircularProgress size={20} /> : null}>
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* View Details */}
+      <Dialog open={openViewDialog} onClose={handleCloseView} maxWidth="md" fullWidth>
         <DialogTitle>
-          <Box display="flex" alignItems="center" justifyContent="space-between">
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <Typography variant="h6">
-              Project Details
+              Project Details — {selectedProject?.job_name || '-'}
             </Typography>
             <IconButton onClick={handleCloseView}>
               <Close />
@@ -2919,83 +919,138 @@ const Projects = () => {
         </DialogTitle>
 
         <DialogContent dividers>
-          {selectedProject ? (
-            <Grid container spacing={2}>
-              <Grid item xs={12} md={6}>
-                <Typography><strong>Job Name:</strong> {selectedProject.job_name}</Typography>
-                <Typography><strong>Job Code:</strong> {selectedProject.pro_code?.code || 'N/A'}</Typography>
-                <Typography><strong>Customer:</strong> {selectedProject.cust_name}</Typography>
-                <Typography><strong>Status:</strong> {selectedProject.status}</Typography>
-                <Typography><strong>Created:</strong> {new Date(selectedProject.cdt).toLocaleString()}</Typography>
-              </Grid>
-
-              <Grid item xs={12} md={6}>
-                <Typography><strong>Total Hours:</strong> {selectedProject.p_total_hours || 0}h</Typography>
-                <Typography><strong>Total Cost:</strong> ${selectedProject.p_total_cost || 0}</Typography>
-                <Typography><strong>Project Manager:</strong> {
-                  users.find(u => u.user_id === selectedProject.p_manager_id)?.name || 'Not assigned'
-                }</Typography>  
-               <Typography>
-            <strong>Assigned Employees:</strong>{' '}
-            {Array.isArray(selectedProject.p_assigned_emp) && selectedProject.p_assigned_emp.length > 0
-              ? selectedProject.p_assigned_emp.map((emp, index) => (
-                  <span key={emp.employeeId}>
-                    {emp.employeeName} ({emp.hours}h @ ${emp.perHourCharge}/h = ${emp.empAmount})
-                    {index !== selectedProject.p_assigned_emp.length - 1 && ', '}
-                  </span>
-                ))
-              : <Typography component="span" color="text.secondary">None</Typography>
-            }
-          </Typography> 
-              </Grid>
+          <Grid container spacing={2}>
+            {/* Left: Basic info */}
+            <Grid item xs={12} md={6}>
+              <Card variant="outlined">
+                <CardContent>
+                  <Typography variant="subtitle2" color="text.secondary">Basic Info</Typography>
+                  <Box sx={{ mt: 1.5, display: 'grid', rowGap: 1 }}>
+                    <Box>
+                      <Typography variant="caption" color="text.secondary">Job Name</Typography>
+                      <Typography variant="body2">{selectedProject?.job_name || '-'}</Typography>
+                    </Box>
+                    <Box>
+                      <Typography variant="caption" color="text.secondary">Job Code</Typography>
+                      <Chip label={selectedProject?.pro_code?.code || 'N/A'} size="small" variant="outlined" />
+                    </Box>
+                    <Box>
+                      <Typography variant="caption" color="text.secondary">Customer</Typography>
+                      <Typography variant="body2">{selectedProject?.cust_name || 'N/A'}</Typography>
+                    </Box>
+                    <Box>
+                      <Typography variant="caption" color="text.secondary">Status</Typography>
+                      <Box sx={{ mt: 0.5 }}>
+                        <Chip
+                          size="small"
+                          label={selectedProject?.status || '—'}
+                          color={STATUS_COLORS[selectedProject?.status] || 'default'}
+                        />
+                      </Box>
+                    </Box>
+                    <Box>
+                      <Typography variant="caption" color="text.secondary">Created</Typography>
+                      <Typography variant="body2">
+                        {selectedProject?.cdt ? new Date(selectedProject.cdt).toLocaleString() : '—'}
+                      </Typography>
+                    </Box>
+                  </Box>
+                </CardContent>
+              </Card>
             </Grid>
-          ) : (
-            <Typography>Loading…</Typography>
-          )}
+
+            {/* Right: Totals */}
+            <Grid item xs={12} md={6}>
+              <Card variant="outlined">
+                <CardContent>
+                  <Typography variant="subtitle2" color="text.secondary">Totals</Typography>
+                  <Box sx={{ mt: 1.5, display: 'grid', rowGap: 1 }}>
+                    <Box>
+                      <Typography variant="caption" color="text.secondary">Total Cost</Typography>
+                      <Typography variant="body2">{money(selectedProject?.p_total_cost)}</Typography>
+                    </Box>
+                    <Box>
+                      <Typography variant="caption" color="text.secondary">Total Hours</Typography>
+                      <Typography variant="body2">{selectedProject?.p_total_hours ?? 0}h</Typography>
+                    </Box>
+                    <Box>
+                      <Typography variant="caption" color="text.secondary">Assigned Employees</Typography>
+                      <Typography variant="body2">
+                        {Array.isArray(selectedProject?.p_assigned_emp) ? selectedProject.p_assigned_emp.length : 0}
+                      </Typography>
+                    </Box>
+                  </Box>
+                </CardContent>
+              </Card>
+            </Grid>
+
+            {/* Employees table */}
+            <Grid item xs={12}>
+              <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+                Employees
+              </Typography>
+              <TableContainer component={Paper} variant="outlined">
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Employee</TableCell>
+                      <TableCell>Rate/Hour</TableCell>
+                      <TableCell>Hours</TableCell>
+                      <TableCell>Amount</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {Array.isArray(selectedProject?.p_assigned_emp) && selectedProject.p_assigned_emp.length > 0 ? (
+                      selectedProject.p_assigned_emp.map((e, idx) => {
+                        const name = e.employeeName || e.emp_name || '-';
+                        const rate = e.perHourCharge ?? e.per_hours ?? 0;
+                        const hours = e.hours ?? 0;
+                        const amt = e.empAmount ?? (rate * hours);
+                        return (
+                          <TableRow key={idx}>
+                            <TableCell>{name}</TableCell>
+                            <TableCell>{money(rate)}</TableCell>
+                            <TableCell>{hours}</TableCell>
+                            <TableCell>{money(amt)}</TableCell>
+                          </TableRow>
+                        );
+                      })
+                    ) : (
+                      <TableRow>
+                        <TableCell colSpan={4} align="center">
+                          <Typography variant="body2" color="text.secondary">No employees assigned</Typography>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </Grid>
+          </Grid>
         </DialogContent>
 
         <DialogActions>
+          <Button
+            onClick={() => { handleCloseView(); handleHistory(selectedProject); }}
+            startIcon={<History />}
+          >
+            View History
+          </Button>
+          {canEdit && (
+            <Button
+              onClick={() => { handleCloseView(); handleEdit(selectedProject); }}
+              startIcon={<Edit />}
+              variant="contained"
+            >
+              Edit
+            </Button>
+          )}
           <Button onClick={handleCloseView}>Close</Button>
         </DialogActions>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
-      <Dialog
-        open={openDeleteDialog}
-        onClose={() => setOpenDeleteDialog(false)}
-        maxWidth="sm"
-        fullWidth
-      >
-        <DialogTitle>Confirm Delete</DialogTitle>
-        <DialogContent>
-          <Typography>
-            Are you sure you want to delete the project "{deletingProject?.job_name}"?
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-            This action cannot be undone. If the project has associated timesheets, it will be archived instead.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setOpenDeleteDialog(false)}>Cancel</Button>
-          <Button
-            onClick={handleDelete}
-            color="error"
-            variant="contained"
-            disabled={loading}
-            startIcon={loading ? <CircularProgress size={20} /> : null}
-          >
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
- 
-      {/* Project History Dialog */}
-      <Dialog
-        open={openHistoryDialog}
-        onClose={() => setOpenHistoryDialog(false)}
-        maxWidth="md"
-        fullWidth
-      >
+      {/* History */}
+      <Dialog open={openHistoryDialog} onClose={() => setOpenHistoryDialog(false)} maxWidth="md" fullWidth>
         <DialogTitle>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <Typography variant="h6">
@@ -3008,47 +1063,52 @@ const Projects = () => {
         </DialogTitle>
 
         <DialogContent dividers>
-          <Box>
-            <Typography variant="subtitle1" gutterBottom>
-              Record Changes
+          {historyLoading ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+              <CircularProgress />
+            </Box>
+          ) : historyCodes.length === 0 ? (
+            <Typography variant="body2" color="text.secondary">
+              No code history found for this job under the selected customer.
             </Typography>
-            <TableContainer component={Paper} variant="outlined">
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Date</TableCell>
-                    <TableCell>Action</TableCell>
-                    <TableCell>Field</TableCell>
-                    <TableCell>Changed By</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {projectHistory.recordTracking && projectHistory.recordTracking.length > 0 ? (
-                    projectHistory.recordTracking.map((tracking, idx) => (
-                      <TableRow key={idx}>
-                        <TableCell>
-                          {new Date(tracking.modifiedAt).toLocaleString()}
-                        </TableCell>
-                        <TableCell>{tracking.method}</TableCell>
-                        <TableCell>
-                          {Object.keys(tracking.changedFields || {}).join(', ') || 'N/A'}
-                        </TableCell>
-                        <TableCell>{tracking.userName}</TableCell>
-                      </TableRow>
-                    ))
-                  ) : (
+          ) : (
+            <>
+              <Typography variant="subtitle1" gutterBottom>
+                Job Code History (latest first)
+              </Typography>
+
+              <TableContainer component={Paper} variant="outlined">
+                <Table size="small">
+                  <TableHead>
                     <TableRow>
-                      <TableCell colSpan={4} align="center">
-                        <Typography variant="body2" color="text.secondary">
-                          No record changes available
-                        </Typography>
-                      </TableCell>
+                      <TableCell>Code</TableCell>
+                      <TableCell>Version</TableCell>
+                      <TableCell>Status</TableCell>
+                      <TableCell>Created</TableCell>
+                      <TableCell>Updated</TableCell>
                     </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          </Box>
+                  </TableHead>
+                  <TableBody>
+                    {historyCodes.map((row) => (
+                      <TableRow key={row.project_id}>
+                        <TableCell>
+                          <Chip label={row.code || '-'} size="small" variant="outlined" />
+                        </TableCell>
+                        <TableCell>{row.version || '—'}</TableCell>
+                        <TableCell>{row.status || '—'}</TableCell>
+                        <TableCell>
+                          {row.created_date ? new Date(row.created_date).toLocaleString() : '—'}
+                        </TableCell>
+                        <TableCell>
+                          {row.updated_date ? new Date(row.updated_date).toLocaleString() : '—'}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </>
+          )}
         </DialogContent>
 
         <DialogActions>
@@ -3056,18 +1116,14 @@ const Projects = () => {
         </DialogActions>
       </Dialog>
 
-      {/* Snackbar Notifications */}
+      {/* Snackbar */}
       <Snackbar
         open={snackbar.open}
         autoHideDuration={6000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
+        onClose={() => setSnackbar((s) => ({ ...s, open: false }))}
         anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
-          sx={{ width: '100%' }}
-        >
+        <Alert onClose={() => setSnackbar((s) => ({ ...s, open: false }))} severity={snackbar.severity} sx={{ width: '100%' }}>
           {snackbar.message}
         </Alert>
       </Snackbar>
@@ -3076,397 +1132,241 @@ const Projects = () => {
 };
 
 export default Projects;
-// import React, { useState, useEffect } from 'react';
-// import {
-//   Box,
-//   Card,
-//   CardContent,
-//   Typography,
-//   Button,
-//   TextField,
-//   Dialog,
-//   DialogTitle,
-//   DialogContent,
-//   DialogActions,
-//   Grid,
-//   Chip,
-//   Table,
-//   TableBody,
-//   TableCell,
-//   TableContainer,
-//   TableHead,
-//   TableRow,
-//   Paper,
-//   TablePagination,
-//   Alert,
-//   MenuItem,
-//   FormControl,
-//   InputLabel,
-//   Select,
-//   IconButton,
-//   Autocomplete,
-//   Tooltip,
-//   CircularProgress,
-//   Snackbar,
-//   Menu,
-//   ListItemIcon,
-//   ListItemText,
-//   Divider,
-//   Stack,
-//   Badge,
-//   InputAdornment,
-//   List,
-//   ListItem,
-// } from '@mui/material';
 
+// // src/pages/Projects.jsx
+// import React, { useState, useEffect, useMemo, useCallback, useDeferredValue } from 'react';
 // import {
-//   Add,
-//   Search,
-//   FilterList,
-//   Clear,
-//   FileDownload,
-//   Visibility,
-//   Edit,
-//   Delete,
-//   Work,
-//   MoreVert,
-//   History,
-//   Assignment,
-//   Schedule,
-//   AttachMoney,
-//   People,
-//   Close,
-//   Code,
+//   Box, Card, CardContent, Typography, Button, TextField, Dialog, DialogTitle, DialogContent, DialogActions,
+//   Grid, Chip, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, TablePagination, Alert,
+//   MenuItem, FormControl, InputLabel, Select, IconButton, Autocomplete, CircularProgress, Snackbar, Menu,
+//   ListItemIcon, ListItemText, Divider, Stack, Badge, InputAdornment,
+// } from '@mui/material';
+// import {
+//   Add, Search, FilterList, Clear, FileDownload, Visibility, Edit, Delete, Work, MoreVert, History,
+//   Assignment, Schedule, AttachMoney, People, Close,
 // } from '@mui/icons-material';
-// import axios from 'axios';
 // import { useAuth } from '../context/AuthContext';
+// import apiCall from '../utils/apiPro';
+
+// const currency = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+// const money = (n) => currency.format(Number.isFinite(+n) ? +n : 0);
+// const sum = (arr, sel) => arr.reduce((acc, x) => acc + (parseFloat(sel(x)) || 0), 0);
+
+// const STATUS_COLORS = { Open: 'primary', 'In-progress': 'warning', Completed: 'success' };
 
 // const Projects = () => {
+//   const { user } = useAuth();
+
+//   // data
 //   const [projects, setProjects] = useState([]);
 //   const [customers, setCustomers] = useState([]);
 //   const [employees, setEmployees] = useState([]);
-//   const [users, setUsers] = useState([]);
-//   const [filteredProjects, setFilteredProjects] = useState([]);
+//   const [projectHistory, setProjectHistory] = useState({ codeHistory: [], recordTracking: [] });
+
+//   // ui/state
 //   const [searchTerm, setSearchTerm] = useState('');
+//   const deferredSearch = useDeferredValue(searchTerm);
+//   const [filters, setFilters] = useState({ status: '', customer: '', showFilters: false });
+
 //   const [openDialog, setOpenDialog] = useState(false);
+//   const [openViewDialog, setOpenViewDialog] = useState(false);
 //   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
 //   const [openHistoryDialog, setOpenHistoryDialog] = useState(false);
-//   const [openViewDialog, setOpenViewDialog] = useState(false);
+//   const [confirmDupOpen, setConfirmDupOpen] = useState(false);
+
 //   const [editingProject, setEditingProject] = useState(null);
 //   const [deletingProject, setDeletingProject] = useState(null);
-//   const [projectHistory, setProjectHistory] = useState({ codeHistory: [], recordTracking: [] });
+//   const [selectedProject, setSelectedProject] = useState(null);
+
+//   const [generatedJobCode, setGeneratedJobCode] = useState('');
+//   const [nextCodeLoading, setNextCodeLoading] = useState(false);
+//   const [anchorEl, setAnchorEl] = useState(null);
+//   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
+//   const [error, setError] = useState('');
+//   const [loading, setLoading] = useState(false);
+
+//   //history
+//   const [historyCodes, setHistoryCodes] = useState([]);
+//   const [historyLoading, setHistoryLoading] = useState(false);
+
+//   // table pagination
 //   const [page, setPage] = useState(0);
 //   const [rowsPerPage, setRowsPerPage] = useState(10);
-//   const [loading, setLoading] = useState(false);
-//   const [error, setError] = useState('');
-//   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
-//   const [anchorEl, setAnchorEl] = useState(null);
-//   const [selectedProject, setSelectedProject] = useState(null);
-//   const [generatedJobCode, setGeneratedJobCode] = useState('');
-//   const [previousCodes, setPreviousCodes] = useState([]);
-//   const [isJobCodeEditable, setIsJobCodeEditable] = useState(false);
-//   const [existingProjects, setExistingProjects] = useState([]);
-//   const [selectedExistingProject, setSelectedExistingProject] = useState(null);
-//   const [filters, setFilters] = useState({
-//     status: '',
-//     customer: '',
-//     showFilters: false,
-//   });
-//   const { user } = useAuth();
-  
+
+//   // form
 //   const [formData, setFormData] = useState({
-//     job_name: '',
+//     job_name: '',               // also used as Project Name
 //     customer_id: '',
 //     p_manager_id: '',
 //     p_assigned_emp: [],
 //     p_total_cost: 0,
 //     p_total_hours: 0,
 //     status: 'Open',
-//     job_code: '', 
 //   });
 
+//   // validations (rate & hours must be > 0)
+//   const employeeErrors = useMemo(
+//     () =>
+//       formData.p_assigned_emp.map((emp) => ({
+//         rateInvalid: !(Number(emp.perHourCharge) > 0),
+//         hoursInvalid: !(Number(emp.hours) > 0),
+//       })),
+//     [formData.p_assigned_emp]
+//   );
+//   const hasInvalidEmployees = useMemo(
+//     () => employeeErrors.some((e) => e.rateInvalid || e.hoursInvalid),
+//     [employeeErrors]
+//   );
+//   const isFormValid = useMemo(() => {
+//     const hasBasics = Boolean(formData.job_name?.trim()) && Boolean(formData.customer_id);
+//     return hasBasics && !hasInvalidEmployees;
+//   }, [formData.job_name, formData.customer_id, hasInvalidEmployees]);
+
+//   const canEdit = user?.role === 'Admin' || user?.role === 'Principal';
+//   const canCreate = user?.role === 'Admin';
+//   const canDelete = user?.role === 'Admin';
+
+//   // initial load
 //   useEffect(() => {
-//     fetchProjects();
-//     fetchCustomers();
-//     fetchEmployees();
-//     fetchUsers();
+//     (async () => {
+//       try {
+//         setLoading(true);
+//         const [pData, cData, eData] = await Promise.all([
+//           apiCall('/projects'),
+//           apiCall('/customers'),
+//           apiCall('/employees'),
+//         ]);
+//         setProjects(Array.isArray(pData) ? pData : []);
+//         setCustomers(Array.isArray(cData) ? cData : []);
+//         setEmployees(Array.isArray(eData) ? eData : []);
+//       } catch (err) {
+//         showSnackbar(err.message || 'Failed to fetch data', 'error');
+//         setProjects([]); setCustomers([]); setEmployees([]);
+//       } finally {
+//         setLoading(false);
+//       }
+//     })();
 //   }, []);
 
-//   useEffect(() => {
-//     let filtered = projects.filter(project =>
-//       project.job_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-//       project.cust_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-//       (project.pro_code?.code || '').toLowerCase().includes(searchTerm.toLowerCase())
-//     );
+//   // the next code for a customer
+//   const fetchNextJobCode = useCallback(async (customerId) => {
+//     if (!customerId || editingProject) return;
 
-//     // Apply filters
-//     if (filters.status) {
-//       filtered = filtered.filter(project => project.status === filters.status);
-//     }
-//     if (filters.customer) {
-//       filtered = filtered.filter(project => project.customer_id === filters.customer);
-//     }
-
-//     setFilteredProjects(filtered);
-//   }, [projects, searchTerm, filters]);
-
-//   // Fetch existing projects for job name suggestions
-//   useEffect(() => {
-//     if (formData.job_name && formData.job_name.length >= 2) {
-//       fetchExistingProjects(formData.job_name);
-//     } else {
-//       setExistingProjects([]);
-//       setSelectedExistingProject(null);
-//     }
-//   }, [formData.job_name]);
-
-//   // Auto-generate job code when customer is selected
-//   useEffect(() => {
-//     if (formData.customer_id && formData.job_name && !editingProject && !isJobCodeEditable && !selectedExistingProject) {
-//       generateJobCode(formData.customer_id, formData.job_name);
-//     }
-//   }, [formData.customer_id, formData.job_name, editingProject, isJobCodeEditable, selectedExistingProject]);
-
-//   // Fetch previous codes when customer/job name changes
-//   useEffect(() => {
-//     if (formData.customer_id && formData.job_name.trim() && !selectedExistingProject) {
-//       fetchPreviousCodes(formData.customer_id, formData.job_name.trim());
-//     } else {
-//       setPreviousCodes([]);
-//     }
-//   }, [formData.customer_id, formData.job_name, selectedExistingProject]);
-
-//   const fetchProjects = async () => {
-//     setLoading(true);
 //     try {
-//       const { data } = await axios.get(
-//         'https://25770bzk-5006.inc1.devtunnels.ms/api/projects'
-//       );
-//       setProjects(Array.isArray(data) ? data : []);
-//     } catch (err) {
-//       const message = err.response?.data?.error || 'Failed to fetch projects';
-//       showSnackbar(message, 'error');
-//       console.error('Error fetching projects:', err);
-//       setProjects([]);
+//       setNextCodeLoading(true);
+//       // Backend returns the next base code for a new job under this customer.
+//       // Expected response shape (example): { code: "002.007", customer_code: "002", next_job_code: "007" }
+//       const data = await apiCall(`/projects/next-code?customer_id=${encodeURIComponent(customerId)}`);
+//       setGeneratedJobCode(data?.next_job_code || '');
+//     } catch (e) {
+//       // If backend canâ€™t return it, show nothing (or keep last), but donâ€™t block the form.
+//       setGeneratedJobCode('');
+//       showSnackbar(e.message || 'Failed to fetch next job code', 'error');
 //     } finally {
-//       setLoading(false);
+//       setNextCodeLoading(false);
 //     }
-//   };
+//     }, [editingProject]);
 
-//   const fetchExistingProjects = async (jobNameQuery) => {
-//     try {
-//       const response = await axios.get(`https://25770bzk-5006.inc1.devtunnels.ms/api/projects/search-by-name?q=${encodeURIComponent(jobNameQuery)}`);
-//       setExistingProjects(response.data || []);
-//     } catch (error) {
-//       console.error('Error fetching existing projects:', error);
-//       setExistingProjects([]);
+
+//   // filter + search (job_name doubles as project name)
+//   const filteredProjects = useMemo(() => {
+//     const term = (deferredSearch || '').trim().toLowerCase();
+//     let list = projects;
+//     if (term) {
+//       list = list.filter((p) =>
+//         (p.job_name || '').toLowerCase().includes(term) ||
+//         (p.cust_name || '').toLowerCase().includes(term) ||
+//         (p.pro_code?.code || '').toLowerCase().includes(term)
+//       );
 //     }
-//   };
+//     if (filters.status) list = list.filter((p) => p.status === filters.status);
+//     if (filters.customer) list = list.filter((p) => String(p.customer_id) === String(filters.customer));
+//       if (filters.project)  list = list.filter(project => String(project.project_id) === String(filters.project));
+//     return list;
+//   }, [projects, deferredSearch, filters]);
 
-//   const generateJobCode = async (customerId, jobName) => {
-//     if (!customerId || !jobName.trim()) {
+//   // reset page when filters/search change
+//   useEffect(() => { setPage(0); }, [deferredSearch, filters.status, filters.customer]);
+
+//   // auto-generate job code when customer or name changes (only for create)
+//   useEffect(() => {
+//     if (editingProject) {
+//       setGeneratedJobCode(editingProject?.pro_code?.code || '');
+//       return;
+//     }
+//     if (!formData.customer_id) {
 //       setGeneratedJobCode('');
 //       return;
 //     }
+//     fetchNextJobCode(formData.customer_id);
+//   }, [formData.customer_id, editingProject, fetchNextJobCode]);
 
-//     try {
-//       const response = await axios.post('https://25770bzk-5006.inc1.devtunnels.ms/api/projects/generate-code', {
-//         customer_id: customerId,
-//         job_name: jobName.trim()
-//       });
-//       setGeneratedJobCode(response.data.code);
-//       setFormData(prev => ({ ...prev, job_code: response.data.code }));
-//     } catch (error) {
-//       console.error('Error generating job code:', error);
-//       setGeneratedJobCode('Auto-generated on save');
-//       setFormData(prev => ({ ...prev, job_code: '' }));
-//     }
-//   };
+//   // helpers
+//   const showSnackbar = (message, severity = 'success') => setSnackbar({ open: true, message, severity });
 
-//   const fetchPreviousCodes = async (customerId, jobName) => {
-//     try {
-//       const response = await axios.post('https://25770bzk-5006.inc1.devtunnels.ms/api/projects/previous-codes', {
-//         customer_id: customerId,
-//         job_name: jobName
-//       });
-//       setPreviousCodes(response.data.codes || []);
-//     } catch (error) {
-//       console.error('Error fetching previous codes:', error);
-//       setPreviousCodes([]);
-//     }
-//   };
-
-//   const checkDuplicateProject = async (customerId, jobName) => {
-//     try {
-//       const response = await axios.post('https://25770bzk-5006.inc1.devtunnels.ms/api/projects/check-duplicate', {
-//         customer_id: customerId,
-//         job_name: jobName.trim()
-//       });
-//       return response.data.exists;
-//     } catch (error) {
-//       console.error('Error checking duplicate:', error);
-//       return false;
-//     }
-//   };
-
-//   const fetchCustomers = async () => {
-//     try {
-//       const response = await axios.get('https://25770bzk-5006.inc1.devtunnels.ms/api/customers');
-//       setCustomers(response.data);
-//     } catch (error) {
-//       console.error('Error fetching customers:', error);
-//     }
-//   };
-
-//   const fetchEmployees = async () => {
-//     try {
-//       const response = await axios.get('https://25770bzk-5006.inc1.devtunnels.ms/api/employees');
-//       setEmployees(response.data);
-//     } catch (error) {
-//       console.error('Error fetching employees:', error);
-//     }
-//   };
-
-//   const fetchUsers = async () => {
-//     try {
-//       const response = await axios.get('https://25770bzk-5006.inc1.devtunnels.ms/api/users');
-//       setUsers(response.data.filter(u => u.user_role === 'Principal'));
-//     } catch (error) {
-//       console.error('Error fetching users:', error);
-//     }
-//   };
-
-//   const fetchProjectHistory = async (projectId) => {
-//     try {
-//       const response = await axios.get(`https://25770bzk-5006.inc1.devtunnels.ms/api/projects/${projectId}/history`);
-//       setProjectHistory(response.data);
-//     } catch (error) {
-//       showSnackbar('Failed to fetch project history', 'error');
-//     }
-//   };
-
-//   const showSnackbar = (message, severity = 'success') => {
-//     setSnackbar({ open: true, message, severity });
-//   };
-
-//   const handleSubmit = async (e) => {
-//     e.preventDefault();
+//   const refreshProjects = useCallback(async () => {
 //     try {
 //       setLoading(true);
-//       setError('');
-
-//       // Clone and clean form data
-//       const cleanedFormData = { ...formData };
-
-//       // Ensure p_manager_id is null if empty string
-//       if (cleanedFormData.p_manager_id === '') {
-//         cleanedFormData.p_manager_id = null;
-//       }
-
-//       // Clean whitespace from job_name
-//       cleanedFormData.job_name = cleanedFormData.job_name?.trim();
-
-//       // Use custom job code if provided, otherwise use generated
-//       if (!cleanedFormData.job_code && !isJobCodeEditable) {
-//         cleanedFormData.job_code = generatedJobCode;
-//       }
-
-//       // Check for duplicate project if creating new
-//       if (!editingProject) {
-//         const isDuplicate = await checkDuplicateProject(
-//           cleanedFormData.customer_id,
-//           cleanedFormData.job_name
-//         );
-
-//         if (isDuplicate) {
-//           setError('A project with this name already exists for the selected customer');
-//           return;
-//         }
-//       }
-
-//       if (editingProject) {
-//         await axios.put(
-//           `https://25770bzk-5006.inc1.devtunnels.ms/api/projects/${editingProject.project_id}`,
-//           cleanedFormData
-//         );
-//         showSnackbar('Project updated successfully');
-//       } else {
-//         await axios.post(
-//           'https://25770bzk-5006.inc1.devtunnels.ms/api/projects',
-//           cleanedFormData
-//         );
-//         showSnackbar('Project created successfully');
-//       }
-
-//       setOpenDialog(false);
-//       setEditingProject(null);
-//       resetForm();
-//       fetchProjects();
-//     } catch (error) {
-//       setError(error.response?.data?.error || 'Failed to save project');
+//       const data = await apiCall('/projects');
+//       setProjects(Array.isArray(data) ? data : []);
+//     } catch (err) {
+//       showSnackbar(err.message || 'Failed to refresh projects', 'error');
 //     } finally {
 //       setLoading(false);
 //     }
-//   };
+//   }, []);
 
-//   const handleDelete = async () => {
-//     if (!deletingProject) return;
-
+//   const fetchProjectHistory = useCallback(async (customer_id, job_name) => {
 //     try {
-//       setLoading(true);
-//       await axios.delete(`https://25770bzk-5006.inc1.devtunnels.ms/api/projects/${deletingProject.project_id}`);
-//       showSnackbar('Project deleted successfully');
-//       setOpenDeleteDialog(false);
-//       setDeletingProject(null);
-//       fetchProjects();
-//     } catch (error) {
-//       showSnackbar(error.response?.data?.error || 'Failed to delete project', 'error');
+//       setHistoryLoading(true);
+//       const data = await apiCall('/projects/code-history', {
+//         method: 'POST',
+//         body: { customer_id, job_name }
+//       });
+//       setHistoryCodes(Array.isArray(data?.codes) ? data.codes : []);
+//     } catch (e) {
+//       setHistoryCodes([]);
+//       showSnackbar(e.message || 'Failed to fetch job code history', 'error');
 //     } finally {
-//       setLoading(false);
+//       setHistoryLoading(false);
 //     }
+//   }, []);
+
+
+//   // menu
+//   const handleMenuClick = (e, project) => { setAnchorEl(e.currentTarget); setSelectedProject(project); };
+//   // const handleMenuClose = () => { setAnchorEl(null); setSelectedProject(null); };
+
+//   const handleMenuClose = (clearSelection = false) => {
+//     setAnchorEl(null);
+//     if (clearSelection) setSelectedProject(null);
 //   };
 
-//   const handleEdit = (project) => {
-//     setEditingProject(project);
-//     setFormData({
-//       job_name: project.job_name || '',
-//       customer_id: project.customer_id || '',
-//       p_manager_id: project.p_manager_id || '',
-//       p_assigned_emp: project.p_assigned_emp || [],
-//       p_total_cost: project.p_total_cost || 0,
-//       p_total_hours: project.p_total_hours || 0,
-//       status: project.status || 'Open',
-//       job_code: project.pro_code?.code || '',
-//     });
-//     setGeneratedJobCode(project.pro_code?.code || '');
-//     setIsJobCodeEditable(true); // Allow editing existing job code
-//     setOpenDialog(true);
-//     handleMenuClose();
+
+//   // form controls
+//   const handleEmployeeAssignment = (selected) => {
+//     const mapped = selected.map((emp) => ({
+//       employeeId: emp.employee_id,
+//       employeeName: emp.emp_name,
+//       perHourCharge: emp.per_hours || 0,
+//       hours: 0,
+//       empAmount: 0,
+//     }));
+//     setFormData((s) => ({ ...s, p_assigned_emp: mapped }));
 //   };
 
-//   const handleHistory = async (project) => {
-//     setSelectedProject(project); 
-//     await fetchProjectHistory(project.project_id);
-//     setOpenHistoryDialog(true);
-//     handleMenuClose();
-//   };
+//   const updateEmployeeHours = (index, hours) => {
+//     const value = Number.isFinite(parseFloat(hours)) ? parseFloat(hours) : 0;
+//     const updated = [...formData.p_assigned_emp];
+//     updated[index].hours = value < 0 ? 0 : value; // clamp at 0 for UX
+//     updated[index].empAmount = updated[index].perHourCharge * updated[index].hours;
 
-//   const handleDeleteClick = (project) => {
-//     setDeletingProject(project);
-//     setOpenDeleteDialog(true);
-//     handleMenuClose();
-//   };
-
-//   const handleExistingProjectSelect = (project) => {
-//     setSelectedExistingProject(project);
-//     setFormData({
-//       ...formData,
-//       job_name: project.job_name,
-//       customer_id: project.customer_id,
-//       job_code: project.pro_code?.code || ''
-//     });
-//     setGeneratedJobCode(project.pro_code?.code || '');
-//     setIsJobCodeEditable(true);
+//     setFormData((s) => ({
+//       ...s,
+//       p_assigned_emp: updated,
+//       p_total_cost: updated.reduce((a, e) => a + (e.empAmount || 0), 0),
+//       p_total_hours: updated.reduce((a, e) => a + (e.hours || 0), 0),
+//     }));
 //   };
 
 //   const resetForm = () => {
@@ -3478,27 +1378,96 @@ export default Projects;
 //       p_total_cost: 0,
 //       p_total_hours: 0,
 //       status: 'Open',
-//       job_code: '',
 //     });
 //     setGeneratedJobCode('');
-//     setPreviousCodes([]);
-//     setIsJobCodeEditable(false);
-//     setExistingProjects([]);
-//     setSelectedExistingProject(null);
-//   };
-
-//   const handleCloseDialog = () => {
-//     setOpenDialog(false);
-//     setEditingProject(null);
 //     setError('');
-//     resetForm();
 //   };
 
-//   const handleView = async (project) => {
-//    setSelectedProject(project);
-//     await fetchProjects(project.project_id);
-//     setOpenViewDialog(true);
+//   const openCreateDialog = () => { resetForm(); setEditingProject(null); setOpenDialog(true); };
+
+//   // CRUD handlers
+//   const handleSubmit = async (e) => {
+    
+//     e.preventDefault();
+//      if (!formData.p_assigned_emp || formData.p_assigned_emp.length === 0) {
+//     alert("Please assign at least one employee.");
+//     return;
+//   }
+//     try {
+//       setLoading(true);
+//       setError('');
+
+//       const cleaned = {
+//         ...formData,
+//         job_name: formData.job_name?.trim() || '',
+//       };
+//       if (cleaned.p_manager_id === '') cleaned.p_manager_id = null;
+
+//       if (!editingProject && duplicateInCustomer) {
+//         setError('Duplicate project name for this customer.');
+//         setLoading(false);
+//         return;
+//       }
+
+//       if (editingProject) {
+//         console.log("editing proejct")
+//         await apiCall(`/projects/${editingProject.project_id}`, { method: 'PUT', body: cleaned });
+//         showSnackbar('Project updated successfully');
+//       } else {
+//         await apiCall('/projects', { method: 'POST', body: cleaned });
+//         showSnackbar('Project created successfully');
+//       }
+
+//       setOpenDialog(false);
+//       setEditingProject(null);
+//       resetForm();
+//       await refreshProjects();
+//     } catch (err) {
+//       setError(err.message || 'Failed to save project');
+//     } finally {
+//       setLoading(false);
+//     }
+//   };
+
+//   const handleDelete = async () => {
+//     if (!deletingProject) return;
+//     try {
+//       setLoading(true);
+//       await apiCall(`/projects/${deletingProject.project_id}`, { method: 'DELETE' });
+//       showSnackbar('Project deleted successfully');
+//       setOpenDeleteDialog(false);
+//       setDeletingProject(null);
+//       await refreshProjects();
+//     } catch (err) {
+//       showSnackbar(err.message || 'Failed to delete project', 'error');
+//     } finally {
+//       setLoading(false);
+//     }
+//   };
+
+ 
+
+//   // actions
+//   const handleEdit = (project) => {
+//     setEditingProject(project);
+//     setFormData({
+//       job_name: project.job_name || '',
+//       customer_id: project.customer_id || '',
+//       p_manager_id: project.p_manager_id || '',
+//       p_assigned_emp: Array.isArray(project.p_assigned_emp) ? project.p_assigned_emp : [],
+//       p_total_cost: project.p_total_cost || 0,
+//       p_total_hours: project.p_total_hours || 0,
+//       status: project.status || 'Open',
+//     });
+//     setGeneratedJobCode(project.pro_code?.code || '');
+//     setOpenDialog(true);
 //     handleMenuClose();
+//   };
+
+//   const handleView = (project) => {
+//     setSelectedProject(project);
+//     setOpenViewDialog(true);
+//     handleMenuClose(); 
 //   };
 
 //   const handleCloseView = () => {
@@ -3506,88 +1475,88 @@ export default Projects;
 //     setSelectedProject(null);
 //   };
 
-//   const handleMenuClick = (event, project) => {
-//     setAnchorEl(event.currentTarget);
+//   const handleHistory = async (project) => {
 //     setSelectedProject(project);
+//     await fetchProjectHistory(project.customer_id, project.job_name);
+//     setOpenHistoryDialog(true);
+//     handleMenuClose(false);
 //   };
 
-//   const handleMenuClose = () => {
-//     setAnchorEl(null);
-//     setSelectedProject(null);
-//   };
-
-//   const getStatusColor = (status) => {
-//     switch (status) {
-//       case 'Open': return 'primary';
-//       case 'In-progress': return 'warning';
-//       case 'Completed': return 'success';
-//       default: return 'default';
-//     }
-//   };
-
-//   const handleEmployeeAssignment = (selectedEmployees) => {
-//     const assignedEmp = selectedEmployees.map(emp => ({
-//       employeeId: emp.employee_id,
-//       employeeName: emp.emp_name,
-//       perHourCharge: emp.per_hours || 0,
-//       hours: 0,
-//       empAmount: 0,
-//     }));
-//     setFormData({ ...formData, p_assigned_emp: assignedEmp });
-//   };
-
-//   const updateEmployeeHours = (index, hours) => {
-//     const updatedEmp = [...formData.p_assigned_emp];
-//     updatedEmp[index].hours = parseFloat(hours) || 0;
-//     updatedEmp[index].empAmount = updatedEmp[index].perHourCharge * updatedEmp[index].hours;
-    
-//     const totalCost = updatedEmp.reduce((sum, emp) => sum + emp.empAmount, 0);
-//     const totalHours = updatedEmp.reduce((sum, emp) => sum + emp.hours, 0);
-    
-//     setFormData({ 
-//       ...formData, 
-//       p_assigned_emp: updatedEmp,
-//       p_total_cost: totalCost,
-//       p_total_hours: totalHours,
-//     });
-//   };
-
-//   const exportToCSV = () => {
-//     const csvData = filteredProjects.map(project => ({
-//       'Job Name': project.job_name,
-//       'Job Code': project.pro_code?.code || 'N/A',
-//       'Customer': project.cust_name || 'N/A',
-//       'Status': project.status,
-//       'Total Cost': project.p_total_cost || 0,
-//       'Total Hours': project.p_total_hours || 0,
-//       'Assigned Employees': Array.isArray(project.p_assigned_emp) ? project.p_assigned_emp.length : 0,
-//     }));
-
-//     const csvContent = [
-//       Object.keys(csvData[0]).join(','),
-//       ...csvData.map(row => Object.values(row).join(','))
-//     ].join('\n');
-
-//     const blob = new Blob([csvContent], { type: 'text/csv' });
-//     const url = window.URL.createObjectURL(blob);
-//     const a = document.createElement('a');
-//     a.href = url;
-//     a.download = 'projects.csv';
-//     a.click();
-//     window.URL.revokeObjectURL(url);
-//   };
 
 //   const clearFilters = () => {
-//     setFilters({ status: '', customer: '', showFilters: false });
+//     setFilters({ status: '', customer: '', project:'',showFilters: false });
 //     setSearchTerm('');
 //   };
 
-//   const canEdit = user?.role === 'Admin' || user?.role === 'Principal';
-//   const canCreate = user?.role === 'Admin';
-//   const canDelete = user?.role === 'Admin';
+//   const exportToCSV = () => {
+//     try {
+//       if (!filteredProjects.length) {
+//         showSnackbar('Nothing to export', 'info');
+//         return;
+//       }
+//       const rows = filteredProjects.map((p) => ({
+//         'Job Name (Project Name)': p.job_name || '',
+//         'Job Code': p.pro_code?.code || 'N/A',
+//         Customer: p.cust_name || 'N/A',
+//         Status: p.status,
+//         'Total Cost': p.p_total_cost || 0,
+//         'Total Hours': p.p_total_hours || 0,
+//         'Assigned Employees': Array.isArray(p.p_assigned_emp) ? p.p_assigned_emp.length : 0,
+//       }));
+//       const headers = Object.keys(rows[0]).join(',');
+//       const body = rows.map((r) => Object.values(r).join(',')).join('\n');
+//       const blob = new Blob([`${headers}\n${body}`], { type: 'text/csv' });
+//       const url = URL.createObjectURL(blob);
+//       const a = document.createElement('a');
+//       a.href = url;
+//       a.download = 'projects.csv';
+//       a.click();
+//       URL.revokeObjectURL(url);
+//     } catch {
+//       showSnackbar('Failed to export CSV', 'error');
+//     }
+//   };
+
+//   // Is there an existing project with the same job_name for the chosen customer?
+//   const duplicateInCustomer = useMemo(() => {
+//     const name = (formData.job_name || '').trim().toLowerCase();
+//     const cust = String(formData.customer_id || '');
+//     if (!name || !cust) return null;
+
+//     const found = projects.find(
+//       (p) =>
+//         String(p.customer_id) === cust &&
+//         (p.job_name || '').trim().toLowerCase() === name
+//     );
+
+//     // If we are editing that very same record, don't treat it as a duplicate
+//     if (found && editingProject && found.project_id === editingProject.project_id) {
+//       return null;
+//     }
+//     return found || null;
+//   }, [projects, formData.job_name, formData.customer_id, editingProject]);
+
+//   const editFromDuplicate = () => {
+//     if (!duplicateInCustomer) return;
+//     const p = duplicateInCustomer;
+
+//     setEditingProject(p);
+//     setFormData({
+//       job_name: p.job_name || '',
+//       customer_id: p.customer_id || '',
+//       p_manager_id: p.p_manager_id || '',
+//       p_assigned_emp: Array.isArray(p.p_assigned_emp) ? p.p_assigned_emp : [],
+//       p_total_cost: p.p_total_cost || 0,
+//       p_total_hours: p.p_total_hours || 0,
+//       status: p.status || 'Open',
+//     });
+//     setGeneratedJobCode(p.pro_code?.code || '');
+//     showSnackbar('Opened existing project in Edit mode', 'info');
+//   };
+
 
 //   return (
-//     <Box>   
+//     <Box>
 //       {/* Action Bar */}
 //       <Card sx={{ mb: 3 }}>
 //         <CardContent>
@@ -3599,39 +1568,27 @@ export default Projects;
 //                 value={searchTerm}
 //                 onChange={(e) => setSearchTerm(e.target.value)}
 //                 InputProps={{
-//                   startAdornment: <Search sx={{ mr: 1, color: 'text.secondary' }} />,
+//                   startAdornment: (
+//                     <InputAdornment position="start">
+//                       <Search fontSize="small" />
+//                     </InputAdornment>
+//                   ),
 //                 }}
 //               />
 //             </Grid>
 //             <Grid item xs={12} md={8}>
 //               <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-//                 <Button 
-//                   startIcon={<FilterList />} 
-//                   variant="outlined"
-//                   onClick={() => setFilters({ ...filters, showFilters: !filters.showFilters })}
-//                 >
+//                 <Button startIcon={<FilterList />} variant="outlined" onClick={() => setFilters((f) => ({ ...f, showFilters: !f.showFilters }))}>
 //                   FILTERS
 //                 </Button>
-//                 <Button 
-//                   startIcon={<Clear />} 
-//                   variant="outlined"
-//                   onClick={clearFilters}
-//                 >
+//                 <Button startIcon={<Clear />} variant="outlined" onClick={clearFilters}>
 //                   CLEAR
 //                 </Button>
-//                 <Button 
-//                   startIcon={<FileDownload />} 
-//                   variant="outlined"
-//                   onClick={exportToCSV}
-//                 >
+//                 <Button startIcon={<FileDownload />} variant="outlined" onClick={exportToCSV}>
 //                   EXPORT CSV
 //                 </Button>
 //                 {canCreate && (
-//                   <Button
-//                     startIcon={<Add />}
-//                     variant="contained"
-//                     onClick={() => setOpenDialog(true)}
-//                   >
+//                   <Button startIcon={<Add />} variant="contained" onClick={openCreateDialog}>
 //                     ADD PROJECT
 //                   </Button>
 //                 )}
@@ -3639,15 +1596,55 @@ export default Projects;
 //             </Grid>
 //           </Grid>
 
-//           {/* Filters Row */}
 //           {filters.showFilters && (
 //             <Grid container spacing={2} sx={{ mt: 2 }}>
+//               <Grid item xs={12} sm={4}>
+//                     <FormControl fullWidth size="small">
+//                       <InputLabel>Job name</InputLabel> 
+//                       <Select
+//                 value={filters.project || ''}  
+//                 onChange={e => setFilters(f => ({ ...f, project: e.target.value }))}
+//                 label="Project"
+//               >
+//                 <MenuItem value="">All Job Names</MenuItem>
+//                 {projects.map(project => (
+//                   <MenuItem
+//                     key={project.project_id}
+//                     value={project.project_id}
+//                   >
+//                     {project.job_name}
+//                   </MenuItem>
+//                 ))}
+//               </Select> 
+//                     </FormControl>
+//                   </Grid>
+             
 //               <Grid item xs={12} md={4}>
 //                 <FormControl fullWidth size="small">
-//                   <InputLabel>Status</InputLabel>
+//                   <InputLabel id="customer-label">Customer</InputLabel>
 //                   <Select
+//                     labelId="customer-label"
+//                     label="Customer"
+//                     value={filters.customer}
+//                     onChange={(e) => setFilters((f) => ({ ...f, customer: e.target.value }))}
+//                   >
+//                     <MenuItem value="">All Customers</MenuItem>
+//                     {customers.map((c) => (
+//                       <MenuItem key={c.customer_id} value={c.customer_id}>
+//                         {c.cust_name}
+//                       </MenuItem>
+//                     ))}
+//                   </Select>
+//                 </FormControl>
+//               </Grid>
+//                <Grid item xs={12} md={4}>
+//                 <FormControl fullWidth size="small">
+//                   <InputLabel id="status-label">Status</InputLabel>
+//                   <Select
+//                     labelId="status-label"
+//                     label="Status"
 //                     value={filters.status}
-//                     onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+//                     onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}
 //                   >
 //                     <MenuItem value="">All Statuses</MenuItem>
 //                     <MenuItem value="Open">Open</MenuItem>
@@ -3656,115 +1653,68 @@ export default Projects;
 //                   </Select>
 //                 </FormControl>
 //               </Grid>
-//               <Grid item xs={12} md={4}>
-//                 <FormControl fullWidth size="small">
-//                   <InputLabel>Customer</InputLabel>
-//                   <Select
-//                     value={filters.customer}
-//                     onChange={(e) => setFilters({ ...filters, customer: e.target.value })}
-//                   >
-//                     <MenuItem value="">All Customers</MenuItem>
-//                     {customers.map((customer) => (
-//                       <MenuItem key={customer.customer_id} value={customer.customer_id}>
-//                         {customer.cust_name}
-//                       </MenuItem>
-//                     ))}
-//                   </Select>
-//                 </FormControl>
-//               </Grid>
 //             </Grid>
 //           )}
 //         </CardContent>
 //       </Card>
 
-//       {/* Project Stats */}
+//       {/* Stats */}
 //       <Grid container spacing={2} sx={{ mb: 3 }}>
 //         <Grid item xs={12} sm={6} md={3}>
-//           <Card>
-//             <CardContent>
-//               <Stack direction="row" alignItems="center" spacing={2}>
-//                 <Work color="primary" />
-//                 <Box>
-//                   <Typography variant="h6">{projects.length}</Typography>
-//                   <Typography variant="body2" color="text.secondary">
-//                     Total Projects
-//                   </Typography>
-//                 </Box>
-//               </Stack>
-//             </CardContent>
-//           </Card>
+//           <Card><CardContent>
+//             <Stack direction="row" alignItems="center" spacing={2}>
+//               <Work color="primary" />
+//               <Box>
+//                 <Typography variant="h6">{projects.length}</Typography>
+//                 <Typography variant="body2" color="text.secondary">Total Jobs</Typography>
+//               </Box>
+//             </Stack>
+//           </CardContent></Card>
 //         </Grid>
 //         <Grid item xs={12} sm={6} md={3}>
-//           <Card>
-//             <CardContent>
-//               <Stack direction="row" alignItems="center" spacing={2}>
-//                 <Schedule color="warning" />
-//                 <Box>
-//                   <Typography variant="h6">
-//                     {projects.filter(p => p.status === 'In-progress').length}
-//                   </Typography>
-//                   <Typography variant="body2" color="text.secondary">
-//                     In Progress
-//                   </Typography>
-//                 </Box>
-//               </Stack>
-//             </CardContent>
-//           </Card>
+//           <Card><CardContent>
+//             <Stack direction="row" alignItems="center" spacing={2}>
+//               <Schedule color="warning" />
+//               <Box>
+//                 <Typography variant="h6">{projects.filter((p) => p.status === 'In-progress').length}</Typography>
+//                 <Typography variant="body2" color="text.secondary">In Progress</Typography>
+//               </Box>
+//             </Stack>
+//           </CardContent></Card>
 //         </Grid>
 //         <Grid item xs={12} sm={6} md={3}>
-//           <Card>
-//             <CardContent>
-//               <Stack direction="row" alignItems="center" spacing={2}>
-//                 <Assignment color="success" />
-//                 <Box>
-//                   <Typography variant="h6">
-//                     {projects.filter(p => p.status === 'Completed').length}
-//                   </Typography>
-//                   <Typography variant="body2" color="text.secondary">
-//                     Completed
-//                   </Typography>
-//                 </Box>
-//               </Stack>
-//             </CardContent>
-//           </Card>
+//           <Card><CardContent>
+//             <Stack direction="row" alignItems="center" spacing={2}>
+//               <Assignment color="success" />
+//               <Box>
+//                 <Typography variant="h6">{projects.filter((p) => p.status === 'Completed').length}</Typography>
+//                 <Typography variant="body2" color="text.secondary">Completed</Typography>
+//               </Box>
+//             </Stack>
+//           </CardContent></Card>
 //         </Grid>
 //         <Grid item xs={12} sm={6} md={3}>
-//           <Card>
-//             <CardContent>
-//               <Stack direction="row" alignItems="center" spacing={2}>
-//                 <AttachMoney color="info" />
-//                 <Box>
-//                   <Typography variant="h6">
-//                     {'$' +
-//                       (projects && Array.isArray(projects)
-//                         ? projects
-//                             .reduce(
-//                               (sum, p) =>
-//                                 sum + (parseFloat(p.p_total_cost) || 0),
-//                               0
-//                             )
-//                             .toFixed(0)
-//                         : '0')}
-//                   </Typography>
-//                   <Typography variant="body2" color="text.secondary">
-//                     Total Value
-//                   </Typography>
-//                 </Box>
-//               </Stack>
-//             </CardContent>
-//           </Card>
+//           <Card><CardContent>
+//             <Stack direction="row" alignItems="center" spacing={2}>
+//               <AttachMoney color="info" />
+//               <Box>
+//                 <Typography variant="h6">{money(sum(projects, (p) => p.p_total_cost))}</Typography>
+//                 <Typography variant="body2" color="text.secondary">Total Value</Typography>
+//               </Box>
+//             </Stack>
+//           </CardContent></Card>
 //         </Grid>
 //       </Grid>
 
-//       {/* Project Count */}
+//       {/* Count */}
 //       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
 //         Showing {filteredProjects.length} of {projects.length} projects
 //       </Typography>
 
-//       {/* Projects Table */}
+//       {/* Table */}
 //       <Card>
 //         <TableContainer>
-//           <Table component={Paper} sx={{ maxHeight: 400, overflowY: 'auto' }}>
+//           <Table>
 //             <TableHead>
 //               <TableRow>
 //                 <TableCell>Job name</TableCell>
@@ -3779,75 +1729,41 @@ export default Projects;
 //             </TableHead>
 //             <TableBody>
 //               {loading ? (
-//                 <TableRow>
-//                   <TableCell colSpan={8} align="center">
-//                     <CircularProgress />
-//                   </TableCell>
-//                 </TableRow>
+//                 <TableRow><TableCell colSpan={8} align="center"><CircularProgress /></TableCell></TableRow>
 //               ) : filteredProjects.length === 0 ? (
 //                 <TableRow>
 //                   <TableCell colSpan={8} align="center">
-//                     <Typography variant="body2" color="text.secondary">
-//                       No projects found
-//                     </Typography>
+//                     <Typography variant="body2" color="text.secondary">No projects found</Typography>
 //                   </TableCell>
 //                 </TableRow>
 //               ) : (
 //                 filteredProjects
 //                   .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
-//                   .map((project) => (
-//                     <TableRow key={project.project_id} hover>
+//                   .map((p) => (
+//                     <TableRow key={p.project_id} hover>
 //                       <TableCell>
 //                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
 //                           <Work color="primary" />
 //                           <Box>
-//                             <Typography variant="body2" fontWeight="medium">
-//                               {project.job_name}
-//                             </Typography>
+//                             <Typography variant="body2" fontWeight="medium">{p.job_name}</Typography>
 //                             <Typography variant="caption" color="text.secondary">
-//                               Created {new Date(project.cdt).toLocaleDateString()}
+//                               {p.cdt ? `Created ${new Date(p.cdt).toLocaleDateString()}` : ''}
 //                             </Typography>
 //                           </Box>
 //                         </Box>
 //                       </TableCell>
+//                       <TableCell><Chip label={p.pro_code?.code || 'N/A'} size="small" variant="outlined" /></TableCell>
+//                       <TableCell>{p.cust_name || 'N/A'}</TableCell>
+//                       <TableCell><Chip label={p.status} color={STATUS_COLORS[p.status] || 'default'} size="small" /></TableCell>
+//                       <TableCell><Typography variant="body2" fontWeight="medium">{money(p.p_total_cost)}</Typography></TableCell>
+//                       <TableCell><Typography variant="body2">{p.p_total_hours || 0}h</Typography></TableCell>
 //                       <TableCell>
-//                         <Chip
-//                           label={project.pro_code?.code || 'N/A'}
-//                           size="small"
-//                           variant="outlined"
-//                         />
-//                       </TableCell>
-//                       <TableCell>{project.cust_name || 'N/A'}</TableCell>
-//                       <TableCell>
-//                         <Chip
-//                           label={project.status}
-//                           color={getStatusColor(project.status)}
-//                           size="small"
-//                         />
-//                       </TableCell>
-//                       <TableCell>
-//                         <Typography  variant="body2" fontWeight="medium">
-//                           ${project.p_total_cost}
-//                         </Typography>
-//                       </TableCell>
-//                       <TableCell>
-//                         <Typography variant="body2">
-//                           {project.p_total_hours || 0}h
-//                         </Typography>
-//                       </TableCell>
-//                       <TableCell>
-//                         <Badge 
-//                           badgeContent={Array.isArray(project.p_assigned_emp) ? project.p_assigned_emp.length : 0}
-//                           color="primary"
-//                         >
+//                         <Badge badgeContent={Array.isArray(p.p_assigned_emp) ? p.p_assigned_emp.length : 0} color="primary">
 //                           <People />
 //                         </Badge>
 //                       </TableCell>
 //                       <TableCell>
-//                         <IconButton
-//                           size="small"
-//                           onClick={(e) => handleMenuClick(e, project)}
-//                         >
+//                         <IconButton size="small" onClick={(e) => handleMenuClick(e, p)} aria-label="project actions">
 //                           <MoreVert />
 //                         </IconButton>
 //                       </TableCell>
@@ -3861,282 +1777,151 @@ export default Projects;
 //           component="div"
 //           count={filteredProjects.length}
 //           page={page}
-//           onPageChange={(e, newPage) => setPage(newPage)}
+//           onPageChange={(_, newPage) => setPage(newPage)}
 //           rowsPerPage={rowsPerPage}
-//           onRowsPerPageChange={(e) => setRowsPerPage(parseInt(e.target.value, 10))}
+//           onRowsPerPageChange={(e) => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); }}
 //         />
 //       </Card>
 
 //       {/* Context Menu */}
-//       <Menu
-//         anchorEl={anchorEl}
-//         open={Boolean(anchorEl)}
-//         onClose={handleMenuClose}
-//       > 
+//       <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={handleMenuClose}>
 //         <MenuItem onClick={() => handleView(selectedProject)}>
-//           <ListItemIcon>
-//             <Visibility fontSize="small" />
-//           </ListItemIcon>
+//           <ListItemIcon><Visibility fontSize="small" /></ListItemIcon>
 //           <ListItemText>View Details</ListItemText>
 //         </MenuItem>
-
 //         {canEdit && (
 //           <MenuItem onClick={() => handleEdit(selectedProject)}>
-//             <ListItemIcon>
-//               <Edit fontSize="small" />
-//             </ListItemIcon>
+//             <ListItemIcon><Edit fontSize="small" /></ListItemIcon>
 //             <ListItemText>Edit Project</ListItemText>
 //           </MenuItem>
 //         )}
 //         <MenuItem onClick={() => handleHistory(selectedProject)}>
-//           <ListItemIcon>
-//             <History fontSize="small" />
-//           </ListItemIcon>
+//           <ListItemIcon><History fontSize="small" /></ListItemIcon>
 //           <ListItemText>View History</ListItemText>
 //         </MenuItem>
 //         {canDelete && (
 //           <>
 //             <Divider />
-//             <MenuItem onClick={() => handleDeleteClick(selectedProject)} sx={{ color: 'error.main' }}>
-//               <ListItemIcon>
-//                 <Delete fontSize="small" color="error" />
-//               </ListItemIcon>
+//             <MenuItem
+//               onClick={() => { setDeletingProject(selectedProject); setOpenDeleteDialog(true); handleMenuClose(); }}
+//               sx={{ color: 'error.main' }}
+//             >
+//               <ListItemIcon><Delete fontSize="small" color="error" /></ListItemIcon>
 //               <ListItemText>Delete Project</ListItemText>
 //             </MenuItem>
 //           </>
 //         )}
 //       </Menu>
 
-//       {/* Add/Edit Project Dialog */} 
-//       <Dialog open={openDialog} onClose={handleCloseDialog} maxWidth="lg" fullWidth>
+//       {/* Add/Edit Dialog */}
+//       <Dialog open={openDialog} onClose={() => setOpenDialog(false)} maxWidth="lg" fullWidth>
 //         <form onSubmit={handleSubmit}>
 //           <DialogTitle>
 //             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
 //               {editingProject ? 'Edit Project' : 'Add New Project'}
-//               <IconButton onClick={handleCloseDialog}>
-//                 <Close />
-//               </IconButton>
+//               <IconButton onClick={() => setOpenDialog(false)}><Close /></IconButton>
 //             </Box>
 //           </DialogTitle>
 
 //           <DialogContent dividers>
+//             {(!isFormValid && formData.p_assigned_emp.length > 0) && (
+//               <Alert severity="warning" sx={{ mb: 2 }}>
+//                 Please fix errors: employee rate and hours must be greater than 0.
+//               </Alert>
+//             )}
 //             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
 //             <Grid container spacing={2}>
-//               {/* LEFT COLUMN: Core Fields */}
+//               {/* LEFT */}
 //               <Grid item xs={12} md={6}>
 //                 <Grid container spacing={2}>
-//                   <Grid item xs={12}>
-//                     <Box sx={{ position: 'relative' }}>
-//                       <TextField
-//                         fullWidth
-//                         label="Job Name"
-//                         value={formData.job_name}
-//                         onChange={e => {
-//                           setFormData({ ...formData, job_name: e.target.value });
-//                           setSelectedExistingProject(null);
-//                         }}
-//                         required
-//                         size="small"
-//                         InputProps={{
-//                           endAdornment: existingProjects.length > 0 && (
-//                             <InputAdornment position="end">
-//                               <Chip 
-//                                 label={`${existingProjects.length} found`} 
-//                                 size="small" 
-//                                 color="info" 
-//                                 variant="outlined" 
-//                               />
-//                             </InputAdornment>
-//                           )
-//                         }}
-//                       />
-                      
-//                       {/* Existing Projects Dropdown */}
-//                       {existingProjects.length > 0 && !selectedExistingProject && (
-//                         <Paper 
-//                           sx={{ 
-//                             position: 'absolute', 
-//                             top: '100%', 
-//                             left: 0, 
-//                             right: 0, 
-//                             zIndex: 1300, 
-//                             maxHeight: 200, 
-//                             overflowY: 'auto',
-//                             mt: 1
-//                           }}
-//                         >
-//                           <Typography variant="subtitle2" sx={{ p: 1, bgcolor: 'grey.100' }}>
-//                             Existing Projects:
-//                           </Typography>
-//                           {existingProjects.map((project) => (
-//                             <Box
-//                               key={project.project_id}
-//                               onClick={() => handleExistingProjectSelect(project)}
-//                               sx={{
-//                                 p: 2,
-//                                 cursor: 'pointer',
-//                                 borderBottom: '1px solid',
-//                                 borderColor: 'divider',
-//                                 '&:hover': { bgcolor: 'action.hover' }
-//                               }}
-//                             >
-//                               <Typography variant="body2" fontWeight="medium">
-//                                 {project.job_name}
-//                               </Typography>
-//                               <Typography variant="caption" color="text.secondary">
-//                                 Code: {project.pro_code?.code || 'N/A'} | Customer: {project.cust_name} | Status: {project.status}
-//                               </Typography>
-//                             </Box>
-//                           ))}
-//                         </Paper>
-//                       )}
-                      
-//                       {/* Selected Existing Project Display */}
-//                       {selectedExistingProject && (
-//                         <Alert 
-//                           severity="info" 
-//                           sx={{ mt: 1 }}
-//                           action={
-//                             <IconButton
-//                               size="small"
-//                               onClick={() => {
-//                                 setSelectedExistingProject(null);
-//                                 setFormData({ 
-//                                   ...formData, 
-//                                   job_name: '',
-//                                   customer_id: '',
-//                                   job_code: ''
-//                                 });
-//                                 setGeneratedJobCode('');
-//                               }}
-//                             >
-//                               <Close fontSize="small" />
-//                             </IconButton>
-//                           }
-//                         >
-//                           <Typography variant="body2">
-//                             Using existing project: <strong>{selectedExistingProject.job_name}</strong>
-//                           </Typography>
-//                           <Typography variant="caption" display="block">
-//                             Code: {selectedExistingProject.pro_code?.code} | Customer: {selectedExistingProject.cust_name}
-//                           </Typography>
-//                         </Alert>
-//                       )}
-//                     </Box>
-//                   </Grid>
+                  
+
 //                   <Grid item xs={12}>
 //                     <FormControl fullWidth size="small" required>
-//                       <InputLabel>Customer</InputLabel>
+//                       <InputLabel id="customer-select-label">Customer</InputLabel>
 //                       <Select
-//                         value={formData.customer_id}
+//                         labelId="customer-select-label"
 //                         label="Customer"
-//                         onChange={e => setFormData({ ...formData, customer_id: e.target.value })}
+//                         value={formData.customer_id}
+//                         onChange={(e) => setFormData((s) => ({ ...s, customer_id: e.target.value }))}
 //                       >
-//                         {customers.map(c => (
-//                           <MenuItem key={c.customer_id} value={c.customer_id}>{c.cust_name}</MenuItem>
+//                         {customers.map((c) => (
+//                           <MenuItem key={c.customer_id} value={c.customer_id}>
+//                             {c.cust_name}
+//                           </MenuItem>
 //                         ))}
 //                       </Select>
-//                     </FormControl> 
+//                     </FormControl>
 //                   </Grid>
 
-//                   {/* Job Code Field - Now Editable */}
+//                   {/* Job Name at top (also Project Name) */}
+//                   <Grid item xs={12}>
+//                     <TextField
+//                       fullWidth
+//                       label="Job Name"
+//                       value={formData.job_name}
+//                       onChange={(e) => setFormData((s) => ({ ...s, job_name: e.target.value }))}
+//                       required
+//                       size="small"
+//                       error={Boolean(duplicateInCustomer)}
+//                       helperText={
+//                         duplicateInCustomer
+//                           ? 'Duplicate under this customer â€” choose a different name or edit existing.'
+//                           : 'This is used as the project name and must be unique per customer.'
+//                       }
+//                     />
+
+//                     {duplicateInCustomer && (
+//                       <Alert
+//                         severity="info"
+//                         sx={{ mt: 1 }}
+//                         action={
+//                           <Button onClick={editFromDuplicate} color="inherit" size="small" variant="outlined">
+//                             Edit existing
+//                           </Button>
+//                         }
+//                       >
+//                         A project with this name already exists for the selected customer.
+//                         You can edit the existing project or choose a different name.
+//                       </Alert>
+//                     )}
+
+//                   </Grid>
+
 //                   <Grid item xs={12}>
 //                     <TextField
 //                       fullWidth
 //                       size="small"
 //                       label="Job Code"
-//                       value={formData.job_code}
-//                       onChange={e => {
-//                         setFormData({ ...formData, job_code: e.target.value });
-//                         setIsJobCodeEditable(true);
-//                       }}
+//                       value={generatedJobCode}
 //                       InputProps={{
-//                         endAdornment: (
+//                         readOnly: true,
+//                         endAdornment: generatedJobCode ? (
 //                           <InputAdornment position="end">
-//                             <Tooltip title="Toggle auto-generation">
-//                               <IconButton
-//                                 size="small"
-//                                 onClick={() => {
-//                                   if (isJobCodeEditable) {
-//                                     setIsJobCodeEditable(false);
-//                                     if (formData.customer_id && formData.job_name && !selectedExistingProject) {
-//                                       generateJobCode(formData.customer_id, formData.job_name);
-//                                     }
-//                                   } else {
-//                                     setIsJobCodeEditable(true);
-//                                   }
-//                                 }}
-//                                 disabled={!!selectedExistingProject}
-//                               >
-//                                 <Code color={isJobCodeEditable ? 'primary' : 'action'} />
-//                               </IconButton>
-//                             </Tooltip>
+//                             {nextCodeLoading ? (
+//                               <CircularProgress size={16} />
+//                             ) : (
+//                               <Chip label="From server" size="small" color="primary" variant="outlined" />
+//                             )}
 //                           </InputAdornment>
-//                         )
+//                         ) : null,
 //                       }}
-//                       helperText={
-//                         selectedExistingProject 
-//                           ? "Using code from selected existing project"
-//                           : isJobCodeEditable 
-//                           ? "Custom job code (click code icon to auto-generate)" 
-//                           : "Auto-generated (click code icon to edit manually)"
-//                       }
-//                     />
-                    
-//                     {/* Display current code prominently */}
-//                     {formData.job_code && (
-//                       <Box sx={{ mt: 1, p: 1, bgcolor: 'primary.50', borderRadius: 1, border: '1px solid', borderColor: 'primary.200' }}>
-//                         <Typography variant="body2" color="primary.main">
-//                           <Code fontSize="small" sx={{ mr: 1, verticalAlign: 'middle' }} />
-//                           Current Code: <strong>{formData.job_code}</strong>
-//                         </Typography>
-//                         {selectedExistingProject && (
-//                           <Typography variant="caption" color="text.secondary" display="block">
-//                             From existing project: {selectedExistingProject.job_name}
-//                           </Typography>
-//                         )}
-//                       </Box>
-//                     )}
+//                         helperText={
+//                           editingProject
+//                             ? 'Version suffix added by server on update'
+//                             : 'Calculated from selected customer (e.g., CustomerCode.NextJobCode)'
+//                         }                    />
 //                   </Grid>
-
-//                   {/* Previous Job Codes Display - Only show when not using existing project */}
-//                   {previousCodes.length > 0 && !selectedExistingProject && (
-//                     <Grid item xs={12}>
-//                       <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
-//                         <Typography variant="subtitle2" gutterBottom>
-//                           Previous Codes for this Job:
-//                         </Typography>
-//                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-//                           {previousCodes.map((code, index) => (
-//                             <Chip
-//                               key={index}
-//                               label={code}
-//                               size="small"
-//                               variant="outlined"
-//                               color="info"
-//                               onClick={() => {
-//                                 setFormData({ ...formData, job_code: code });
-//                                 setIsJobCodeEditable(true);
-//                               }}
-//                               sx={{ cursor: 'pointer' }}
-//                             />
-//                           ))}
-//                         </Box>
-//                         <Typography variant="caption" color="text.secondary">
-//                           Click on any previous code to use it
-//                         </Typography>
-//                       </Box>
-//                     </Grid>
-//                   )}
 
 //                   <Grid item xs={12}>
 //                     <FormControl fullWidth size="small">
-//                       <InputLabel>Status</InputLabel>
+//                       <InputLabel id="status-select-label">Status</InputLabel>
 //                       <Select
-//                         value={formData.status}
+//                         labelId="status-select-label"
 //                         label="Status"
-//                         onChange={e => setFormData({ ...formData, status: e.target.value })}
+//                         value={formData.status}
+//                         onChange={(e) => setFormData((s) => ({ ...s, status: e.target.value }))}
 //                       >
 //                         <MenuItem value="Open">Open</MenuItem>
 //                         <MenuItem value="In-progress">In Progress</MenuItem>
@@ -4147,31 +1932,24 @@ export default Projects;
 //                 </Grid>
 //               </Grid>
 
-//               {/* RIGHT COLUMN: Employee Search + Assignment */}
+//               {/* RIGHT */}
 //               <Grid item xs={12} md={6}>
-//                 <Typography variant="subtitle1" gutterBottom>
-//                   Assign Employees
-//                 </Typography>
+//                 <Typography variant="subtitle1" gutterBottom>Assign Employees</Typography>
+
 //                 <Autocomplete
 //                   multiple
 //                   options={employees}
-//                   getOptionLabel={opt => `${opt.emp_name} — ${opt.emp_designation}`}
-//                   value={employees.filter(emp =>
-//                     formData.p_assigned_emp.some(a => a.employeeId === emp.employee_id)
+//                   getOptionLabel={(opt) => `${opt.emp_name} â€” ${opt.emp_designation}`}
+//                   value={employees.filter((emp) =>
+//                     formData.p_assigned_emp.some((a) => a.employeeId === emp.employee_id)
 //                   )}
-//                   onChange={(e, newList) => handleEmployeeAssignment(newList)}
-//                   renderInput={params => (
-//                     <TextField
-//                       {...params}
-//                       size="small"
-//                       placeholder="Search employees..."
-//                     />
-//                   )}
+//                   required
+//                   onChange={(_, list) => handleEmployeeAssignment(list)}
+//                   renderInput={(params) => <TextField {...params} size="small" placeholder="Search employees..." />}
 //                   sx={{ mb: 2 }}
 //                 />
 
-//                 {/* Hours Table will update as employees are added */}
-//                 <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 200 }}>
+//                 <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 220 }}>
 //                   <Table size="small" stickyHeader>
 //                     <TableHead>
 //                       <TableRow>
@@ -4182,60 +1960,56 @@ export default Projects;
 //                       </TableRow>
 //                     </TableHead>
 //                     <TableBody>
-//                       {formData.p_assigned_emp.map((emp, idx) => (
-//                         <TableRow key={emp.employeeId}>
-//                           <TableCell>{emp.employeeName}</TableCell>
-//                           <TableCell>${emp.perHourCharge}</TableCell>
-//                           <TableCell>
-//                             <TextField
-//                               type="number"
-//                               size="small"
-//                               value={emp.hours}
-//                               onChange={e => updateEmployeeHours(idx, e.target.value)}
-//                               inputProps={{ min: 0, step: 0.5 }}
-//                               sx={{ width: 80 }}
-//                             />
-//                           </TableCell>
-//                           <TableCell>${emp.empAmount}</TableCell>
-//                         </TableRow>
-//                       ))}
+//                       {formData.p_assigned_emp.map((emp, idx) => {
+//                         const errs = employeeErrors[idx] || {};
+//                         return (
+//                           <TableRow key={emp.employeeId}>
+//                             <TableCell>{emp.employeeName}</TableCell>
+//                             <TableCell>
+//                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+//                                 <Typography variant="body2">{money(emp.perHourCharge)}</Typography>
+//                                 {errs.rateInvalid && <Chip size="small" label="Invalid" color="error" variant="outlined" />}
+//                               </Box>
+//                             </TableCell>
+//                             <TableCell>
+//                               <TextField
+//                                 type="number"
+//                                 size="small"
+//                                 value={emp.hours}
+//                                 onChange={(e) => updateEmployeeHours(idx, e.target.value)}
+//                                 inputProps={{ min: 0, step: 0.5 }}
+//                                 sx={{ width: 100 }}
+//                                 error={Boolean(errs.hoursInvalid)}
+//                                 helperText={errs.hoursInvalid ? 'Must be > 0' : ''}
+//                               />
+//                             </TableCell>
+//                             <TableCell>{money(emp.empAmount)}</TableCell>
+//                           </TableRow>
+//                         );
+//                       })}
 //                     </TableBody>
 //                   </Table>
 //                 </TableContainer>
 //               </Grid>
 //             </Grid>
 
-//             {/* BOTTOM ROW: Totals */}
+//             {/* Totals */}
 //             <Grid container spacing={2} sx={{ mt: 2 }}>
 //               <Grid item xs={12} md={6}>
-//                 <TextField
-//                   fullWidth
-//                   size="small"
-//                   label="Total Hours" 
-//                   value={formData.p_total_hours}
-//                   InputProps={{ readOnly: true }}
-//                 />
+//                 <TextField fullWidth size="small" label="Total Hours" value={formData.p_total_hours} InputProps={{ readOnly: true }} />
 //               </Grid>
 //               <Grid item xs={12} md={6}>
-//                 <TextField
-//                   fullWidth
-//                   size="small"
-//                   label="Total Cost"
-//                   value={`${formData.p_total_cost}`}
-//                   InputProps={{ readOnly: true }}
-//                 />
+//                 <TextField fullWidth size="small" label="Total Cost" value={money(formData.p_total_cost)} InputProps={{ readOnly: true }} />
 //               </Grid>
 //             </Grid>
 //           </DialogContent>
 
 //           <DialogActions>
-//             <Button onClick={handleCloseDialog} variant="outlined">
-//               Cancel
-//             </Button>
+//             <Button onClick={() => setOpenDialog(false)} variant="outlined">Cancel</Button>
 //             <Button
 //               type="submit"
 //               variant="contained"
-//               disabled={loading}
+//               disabled={loading || !isFormValid || Boolean(duplicateInCustomer)}
 //               startIcon={loading ? <CircularProgress size={20} /> : null}
 //             >
 //               {editingProject ? 'Update Project' : 'Create Project'}
@@ -4244,7 +2018,24 @@ export default Projects;
 //         </form>
 //       </Dialog>
 
-//       {/* View Project Dialog */}
+//       {/* Delete Confirmation */}
+//       <Dialog open={openDeleteDialog} onClose={() => setOpenDeleteDialog(false)} maxWidth="sm" fullWidth>
+//         <DialogTitle>Confirm Delete</DialogTitle>
+//         <DialogContent>
+//           <Typography>Are you sure you want to delete the project "{deletingProject?.job_name}"?</Typography>
+//           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+//             This action cannot be undone and will permanently remove all project data.
+//           </Typography>
+//         </DialogContent>
+//         <DialogActions>
+//           <Button onClick={() => setOpenDeleteDialog(false)}>Cancel</Button>
+//           <Button onClick={handleDelete} color="error" variant="contained" disabled={loading} startIcon={loading ? <CircularProgress size={20} /> : null}>
+//             Delete
+//           </Button>
+//         </DialogActions>
+//       </Dialog>
+
+//       {/* View Details */}
 //       <Dialog
 //         open={openViewDialog}
 //         onClose={handleCloseView}
@@ -4252,9 +2043,9 @@ export default Projects;
 //         fullWidth
 //       >
 //         <DialogTitle>
-//           <Box display="flex" alignItems="center" justifyContent="space-between">
+//           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
 //             <Typography variant="h6">
-//               Project Details
+//               Project Details â€” {selectedProject?.job_name || '-'}
 //             </Typography>
 //             <IconButton onClick={handleCloseView}>
 //               <Close />
@@ -4263,157 +2054,218 @@ export default Projects;
 //         </DialogTitle>
 
 //         <DialogContent dividers>
-//           {selectedProject ? (
-//             <Grid container spacing={2}>
-//               <Grid item xs={12} md={6}>
-//                 <Typography><strong>Job Name:</strong> {selectedProject.job_name}</Typography>
-//                 <Typography><strong>Job Code:</strong> {selectedProject.pro_code?.code || 'N/A'}</Typography>
-//                 <Typography><strong>Customer:</strong> {selectedProject.cust_name}</Typography>
-//                 <Typography><strong>Status:</strong> {selectedProject.status}</Typography>
-//                 <Typography><strong>Created:</strong> {new Date(selectedProject.cdt).toLocaleString()}</Typography>
-//               </Grid>
-
-//               <Grid item xs={12} md={6}>
-//                 <Typography><strong>Total Hours:</strong> {selectedProject.p_total_hours || 0}h</Typography>
-//                 <Typography><strong>Total Cost:</strong> ${selectedProject.p_total_cost || 0}</Typography>
-//                 <Typography><strong>Manager:</strong> {
-//                   users.find(u => u.user_id === selectedProject.p_manager_id)?.name || '—'
-//                 }</Typography>
-//                 <Typography><strong>Assigned Employees:</strong></Typography>
-//                 <List dense>
-//                   {Array.isArray(selectedProject.p_assigned_emp) && selectedProject.p_assigned_emp.length > 0
-//                     ? selectedProject.p_assigned_emp.map(emp => (
-//                         <ListItem key={emp.employeeId}>
-//                           <ListItemText
-//                             primary={emp.employeeName}
-//                             secondary={`${emp.hours}h @ ${emp.perHourCharge}/h = ${emp.empAmount}`}
-//                           />
-//                         </ListItem>
-//                       ))
-//                     : <Typography color="text.secondary">None</Typography>
-//                   }
-//                 </List>
-//               </Grid>
+//           <Grid container spacing={2}>
+//             {/* Left: Basic info */}
+//             <Grid item xs={12} md={6}>
+//               <Card variant="outlined">
+//                 <CardContent>
+//                   <Typography variant="subtitle2" color="text.secondary">Basic Info</Typography>
+//                   <Box sx={{ mt: 1.5, display: 'grid', rowGap: 1 }}>
+//                     <Box>
+//                       <Typography variant="caption" color="text.secondary">Job Name</Typography>
+//                       <Typography variant="body2">{selectedProject?.job_name || '-'}</Typography>
+//                     </Box>
+//                     <Box>
+//                       <Typography variant="caption" color="text.secondary">Job Code</Typography>
+//                       <Chip label={selectedProject?.pro_code?.code || 'N/A'} size="small" variant="outlined" />
+//                     </Box>
+//                     <Box>
+//                       <Typography variant="caption" color="text.secondary">Customer</Typography>
+//                       <Typography variant="body2">{selectedProject?.cust_name || 'N/A'}</Typography>
+//                     </Box>
+//                     <Box>
+//                       <Typography variant="caption" color="text.secondary">Status</Typography>
+//                       <Box sx={{ mt: 0.5 }}>
+//                         <Chip
+//                           size="small"
+//                           label={selectedProject?.status || 'â€”'}
+//                           color={STATUS_COLORS[selectedProject?.status] || 'default'}
+//                         />
+//                       </Box>
+//                     </Box>
+//                     <Box>
+//                       <Typography variant="caption" color="text.secondary">Created</Typography>
+//                       <Typography variant="body2">
+//                         {selectedProject?.cdt ? new Date(selectedProject.cdt).toLocaleString() : 'â€”'}
+//                       </Typography>
+//                     </Box>
+//                   </Box>
+//                 </CardContent>
+//               </Card>
 //             </Grid>
-//           ) : (
-//             <Typography>Loading…</Typography>
-//           )}
+
+//             {/* Right: Totals */}
+//             <Grid item xs={12} md={6}>
+//               <Card variant="outlined">
+//                 <CardContent>
+//                   <Typography variant="subtitle2" color="text.secondary">Totals</Typography>
+//                   <Box sx={{ mt: 1.5, display: 'grid', rowGap: 1 }}>
+//                     <Box>
+//                       <Typography variant="caption" color="text.secondary">Total Cost</Typography>
+//                       <Typography variant="body2">{money(selectedProject?.p_total_cost)}</Typography>
+//                     </Box>
+//                     <Box>
+//                       <Typography variant="caption" color="text.secondary">Total Hours</Typography>
+//                       <Typography variant="body2">{selectedProject?.p_total_hours ?? 0}h</Typography>
+//                     </Box>
+//                     <Box>
+//                       <Typography variant="caption" color="text.secondary">Assigned Employees</Typography>
+//                       <Typography variant="body2">
+//                         {Array.isArray(selectedProject?.p_assigned_emp) ? selectedProject.p_assigned_emp.length : 0}
+//                       </Typography>
+//                     </Box>
+//                   </Box>
+//                 </CardContent>
+//               </Card>
+//             </Grid>
+
+//             {/* Employees table */}
+//             <Grid item xs={12}>
+//               <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+//                 Employees
+//               </Typography>
+//               <TableContainer component={Paper} variant="outlined">
+//                 <Table size="small">
+//                   <TableHead>
+//                     <TableRow>
+//                       <TableCell>Employee</TableCell>
+//                       <TableCell>Rate/Hour</TableCell>
+//                       <TableCell>Hours</TableCell>
+//                       <TableCell>Amount</TableCell>
+//                     </TableRow>
+//                   </TableHead>
+//                   <TableBody>
+//                     {Array.isArray(selectedProject?.p_assigned_emp) && selectedProject.p_assigned_emp.length > 0 ? (
+//                       selectedProject.p_assigned_emp.map((e, idx) => {
+//                         const name = e.employeeName || e.emp_name || '-';
+//                         const rate = e.perHourCharge ?? e.per_hours ?? 0;
+//                         const hours = e.hours ?? 0;
+//                         const amt = e.empAmount ?? (rate * hours);
+//                         return (
+//                           <TableRow key={idx}>
+//                             <TableCell>{name}</TableCell>
+//                             <TableCell>{money(rate)}</TableCell>
+//                             <TableCell>{hours}</TableCell>
+//                             <TableCell>{money(amt)}</TableCell>
+//                           </TableRow>
+//                         );
+//                       })
+//                     ) : (
+//                       <TableRow>
+//                         <TableCell colSpan={4} align="center">
+//                           <Typography variant="body2" color="text.secondary">No employees assigned</Typography>
+//                         </TableCell>
+//                       </TableRow>
+//                     )}
+//                   </TableBody>
+//                 </Table>
+//               </TableContainer>
+//             </Grid>
+//           </Grid>
 //         </DialogContent>
 
 //         <DialogActions>
+//           <Button
+//             onClick={() => { handleCloseView(); handleHistory(selectedProject); }}
+//             startIcon={<History />}
+//           >
+//             View History
+//           </Button>
+//           {canEdit && (
+//             <Button
+//               onClick={() => { handleCloseView(); handleEdit(selectedProject); }}
+//               startIcon={<Edit />}
+//               variant="contained"
+//             >
+//               Edit
+//             </Button>
+//           )}
 //           <Button onClick={handleCloseView}>Close</Button>
 //         </DialogActions>
 //       </Dialog>
 
-//       {/* Delete Confirmation Dialog */}
+
+
+//       {/* History */}
 //       <Dialog
-//         open={openDeleteDialog}
-//         onClose={() => setOpenDeleteDialog(false)}
-//         maxWidth="sm"
+//         open={openHistoryDialog}
+//         onClose={() => setOpenHistoryDialog(false)}
+//         maxWidth="md"
 //         fullWidth
 //       >
-//         <DialogTitle>Confirm Delete</DialogTitle>
-//         <DialogContent>
-//           <Typography>
-//             Are you sure you want to delete the project "{deletingProject?.job_name}"?
-//           </Typography>
-//           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-//             This action cannot be undone and will permanently remove all project data.
-//           </Typography>
+//         <DialogTitle>
+//           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+//             <Typography variant="h6">
+//               History: {selectedProject?.job_name}
+//             </Typography>
+//             <IconButton onClick={() => setOpenHistoryDialog(false)}>
+//               <Close />
+//             </IconButton>
+//           </Box>
+//         </DialogTitle>
+
+//         <DialogContent dividers>
+//           {historyLoading ? (
+//             <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+//               <CircularProgress />
+//             </Box>
+//           ) : historyCodes.length === 0 ? (
+//             <Typography variant="body2" color="text.secondary">
+//               No code history found for this job under the selected customer.
+//             </Typography>
+//           ) : (
+//             <>
+//               <Typography variant="subtitle1" gutterBottom>
+//                 Job Code History (latest first)
+//               </Typography>
+
+//               <TableContainer component={Paper} variant="outlined">
+//                 <Table size="small">
+//                   <TableHead>
+//                     <TableRow>
+//                       <TableCell>Code</TableCell>
+//                       <TableCell>Version</TableCell>
+//                       <TableCell>Status</TableCell>
+//                       <TableCell>Created</TableCell>
+//                       <TableCell>Updated</TableCell>
+//                     </TableRow>
+//                   </TableHead>
+//                   <TableBody>
+//                     {historyCodes.map((row) => (
+//                       <TableRow key={row.project_id}>
+//                         <TableCell>
+//                           <Chip label={row.code || '-'} size="small" variant="outlined" />
+//                         </TableCell>
+//                         <TableCell>{row.version || 'â€”'}</TableCell>
+//                         <TableCell>{row.status || 'â€”'}</TableCell>
+//                         <TableCell>
+//                           {row.created_date ? new Date(row.created_date).toLocaleString() : 'â€”'}
+//                         </TableCell>
+//                         <TableCell>
+//                           {row.updated_date ? new Date(row.updated_date).toLocaleString() : 'â€”'}
+//                         </TableCell>
+//                       </TableRow>
+//                     ))}
+//                   </TableBody>
+//                 </Table>
+//               </TableContainer>
+//             </>
+//           )}
 //         </DialogContent>
+
 //         <DialogActions>
-//           <Button onClick={() => setOpenDeleteDialog(false)}>Cancel</Button>
-//           <Button
-//             onClick={handleDelete}
-//             color="error"
-//             variant="contained"
-//             disabled={loading}
-//             startIcon={loading ? <CircularProgress size={20} /> : null}
-//           >
-//             Delete
-//           </Button>
+//           <Button onClick={() => setOpenHistoryDialog(false)}>Close</Button>
 //         </DialogActions>
 //       </Dialog>
- 
-//       <Dialog
-//   open={openHistoryDialog}
-//   onClose={() => setOpenHistoryDialog(false)}
-//   maxWidth="md"
-//   fullWidth
-// >
-//   <DialogTitle>
-//     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-//       <Typography variant="h6">
-//         History: {selectedProject?.job_name}
-//       </Typography>
-//       <IconButton onClick={() => setOpenHistoryDialog(false)}>
-//         <Close />
-//       </IconButton>
-//     </Box>
-//   </DialogTitle>
 
-//   <DialogContent dividers>
-//     <Box>
-//       <Typography variant="subtitle1" gutterBottom>
-//         Record Changes
-//       </Typography>
-//       <TableContainer component={Paper} variant="outlined">
-//         <Table size="small">
-//           <TableHead>
-//             <TableRow>
-//               <TableCell>Date</TableCell>
-//               <TableCell>Action</TableCell>
-//               <TableCell>Field</TableCell>
-//               <TableCell>Changed By</TableCell>
-//             </TableRow>
-//           </TableHead>
-//           <TableBody>
-//             {projectHistory.recordTracking.length > 0 ? (
-//               projectHistory.recordTracking.map((tracking, idx) => (
-//                 <TableRow key={idx}>
-//                   <TableCell>
-//                     {new Date(tracking.modifiedAt).toLocaleString()}
-//                   </TableCell>
-//                   <TableCell>{tracking.method}</TableCell>
-//                   <TableCell>
-//                     {Object.keys(tracking.changedFields || {}).join(', ') || 'N/A'}
-//                   </TableCell>
-//                   <TableCell>{tracking.userName}</TableCell>
-//                 </TableRow>
-//               ))
-//             ) : (
-//               <TableRow>
-//                 <TableCell colSpan={4} align="center">
-//                   <Typography variant="body2" color="text.secondary">
-//                     No record changes available
-//                   </Typography>
-//                 </TableCell>
-//               </TableRow>
-//             )}
-//           </TableBody>
-//         </Table>
-//       </TableContainer>
-//     </Box>
-//   </DialogContent>
-
-//   <DialogActions>
-//     <Button onClick={() => setOpenHistoryDialog(false)}>Close</Button>
-//   </DialogActions>
-// </Dialog>
-
-
-//       {/* Snackbar Notifications */}
+//       {/* Snackbar */}
 //       <Snackbar
 //         open={snackbar.open}
 //         autoHideDuration={6000}
-//         onClose={() => setSnackbar({ ...snackbar, open: false })}
+//         onClose={() => setSnackbar((s) => ({ ...s, open: false }))}
 //         anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
 //       >
-//         <Alert
-//           onClose={() => setSnackbar({ ...snackbar, open: false })}
-//           severity={snackbar.severity}
-//           sx={{ width: '100%' }}
-//         >
+//         <Alert onClose={() => setSnackbar((s) => ({ ...s, open: false }))} severity={snackbar.severity} sx={{ width: '100%' }}>
 //           {snackbar.message}
 //         </Alert>
 //       </Snackbar>
@@ -4421,4 +2273,4 @@ export default Projects;
 //   );
 // };
 
-// export default Projects; 
+// export default Projects;

@@ -1,0 +1,353 @@
+-- Create Database
+CREATE DATABASE employee_management_system;
+
+-- Use the database
+\c employee_management_system;
+
+-- Enable UUID extension
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- Customers Table
+CREATE TABLE customers (
+    customer_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    cust_name VARCHAR(255) NOT NULL,
+    cust_code VARCHAR(20) UNIQUE NOT NULL,
+    cust_address TEXT,
+    cdt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    udt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    cdt_by UUID,
+    udt_by UUID,
+    emp_rec_tracking JSONB DEFAULT '[]'::jsonb
+);
+
+-- Employees Table
+CREATE TABLE employees (
+    employee_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    emp_name VARCHAR(255) NOT NULL,
+    emp_pemail VARCHAR(255) UNIQUE,
+    emp_dob DATE,
+    emp_address TEXT,
+    emp_designation VARCHAR(255),
+    emp_exp INTEGER DEFAULT 0,
+    emp_bgp VARCHAR(10),
+    per_hours DECIMAL(10,2) DEFAULT 0,
+    emp_category VARCHAR(100),
+    emp_pmob VARCHAR(20),
+    emp_cemail VARCHAR(255) UNIQUE,
+    emp_cmob VARCHAR(20),
+    cdt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    udt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    cdt_by UUID,
+    udt_by UUID,
+    emp_rec_tracking JSONB DEFAULT '[]'::jsonb
+);
+
+-- Users Table
+CREATE TABLE users (
+    user_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_name VARCHAR(255) NOT NULL,
+    emp_id UUID REFERENCES employees(employee_id),
+    user_role VARCHAR(50) CHECK (user_role IN ('Admin', 'Principal', 'Employee')),
+    password_hash VARCHAR(255) NOT NULL,
+    last_login TIMESTAMP,
+    cdt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    udt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    cdt_by UUID,
+    udt_by UUID,
+    emp_rec_tracking JSONB DEFAULT '[]'::jsonb
+);
+
+-- Projects Table
+CREATE TABLE projects (
+    project_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    job_name VARCHAR(255) NOT NULL,
+    pro_code JSONB,
+    customer_id UUID REFERENCES customers(customer_id),
+    p_manager_id UUID REFERENCES users(user_id),
+    p_assigned_emp JSONB DEFAULT '[]'::jsonb,
+    p_total_cost DECIMAL(15,2) DEFAULT 0,
+    p_total_hours DECIMAL(10,2) DEFAULT 0,
+    per_hour_cost DECIMAL(10,2) DEFAULT 0,
+    status VARCHAR(20) DEFAULT 'Open' CHECK (status IN ('Open', 'In-progress', 'Completed')),
+    cdt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    udt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    cdt_by UUID,
+    udt_by UUID,
+    emp_rec_tracking JSONB DEFAULT '[]'::jsonb
+);
+
+-- Timesheets Table
+CREATE TABLE timesheets (
+    timesheet_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    project_id UUID REFERENCES projects(project_id),
+    project_name VARCHAR(255),
+    project_code VARCHAR(50),
+    emp_id UUID REFERENCES employees(employee_id),
+    t_date DATE NOT NULL,
+    t_hour DECIMAL(4,2) DEFAULT 0,
+    t_week_start DATE,
+    status VARCHAR(20) DEFAULT 'Open' CHECK (status IN ('Open', 'InProgress', 'Submitted', 'Approved', 'Rejected')),
+    t_total_hours DECIMAL(10,2) DEFAULT 0,
+    cdt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    udt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    cdt_by UUID,
+    udt_by UUID,
+    emp_rec_tracking JSONB DEFAULT '[]'::jsonb
+);
+
+-- Create indexes for better performance
+CREATE INDEX idx_employees_email ON employees(emp_cemail);
+CREATE INDEX idx_users_role ON users(user_role);
+CREATE INDEX idx_projects_status ON projects(status);
+CREATE INDEX idx_timesheets_date ON timesheets(t_date);
+CREATE INDEX idx_timesheets_employee ON timesheets(emp_id);
+CREATE INDEX idx_projects_manager ON projects(p_manager_id);
+
+-- Triggers for updated_at timestamps
+CREATE OR REPLACE FUNCTION update_udt_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.udt = CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$ language 'plpgsql';
+
+CREATE TRIGGER update_customers_udt BEFORE UPDATE ON customers FOR EACH ROW EXECUTE FUNCTION update_udt_column();
+CREATE TRIGGER update_employees_udt BEFORE UPDATE ON employees FOR EACH ROW EXECUTE FUNCTION update_udt_column();
+CREATE TRIGGER update_users_udt BEFORE UPDATE ON users FOR EACH ROW EXECUTE FUNCTION update_udt_column();
+CREATE TRIGGER update_projects_udt BEFORE UPDATE ON projects FOR EACH ROW EXECUTE FUNCTION update_udt_column();
+CREATE TRIGGER update_timesheets_udt BEFORE UPDATE ON timesheets FOR EACH ROW EXECUTE FUNCTION update_udt_column();
+
+-- Function to auto-generate customer code
+CREATE OR REPLACE FUNCTION generate_customer_code()
+RETURNS TRIGGER AS $$
+DECLARE
+    next_code INTEGER;
+BEGIN
+    SELECT COALESCE(MAX(CAST(cust_code AS INTEGER)), 0) + 1
+    INTO next_code
+    FROM customers
+    WHERE cust_code ~ '^[0-9]+$';
+    
+    NEW.cust_code = LPAD(next_code::TEXT, 4, '0');
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trigger_generate_customer_code
+    BEFORE INSERT ON customers
+    FOR EACH ROW
+    WHEN (NEW.cust_code IS NULL)
+    EXECUTE FUNCTION generate_customer_code();
+
+-- Function to generate project code
+CREATE OR REPLACE FUNCTION generate_project_code()
+RETURNS TRIGGER AS $$
+DECLARE
+    customer_code TEXT;
+    project_count INTEGER;
+    base_code TEXT;
+    version_suffix CHAR(1);
+BEGIN
+    -- Get customer code
+    SELECT cust_code INTO customer_code
+    FROM customers
+    WHERE customer_id = NEW.customer_id;
+    
+    -- Count existing projects for this customer
+    SELECT COUNT(*) INTO project_count
+    FROM projects
+    WHERE customer_id = NEW.customer_id;
+    
+    -- Generate base code
+    base_code = customer_code || '.' || LPAD((project_count + 1)::TEXT, 4, '0');
+    
+    -- Add version suffix (A for first version)
+    version_suffix = 'A';
+    
+    -- Create the project code JSON
+    NEW.pro_code = json_build_object(
+        'code', base_code || version_suffix,
+        'base', base_code,
+        'version', version_suffix,
+        'created_at', CURRENT_TIMESTAMP
+    );
+    
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trigger_generate_project_code
+    BEFORE INSERT ON projects
+    FOR EACH ROW
+    EXECUTE FUNCTION generate_project_code();
+
+-- Insert sample data
+INSERT INTO customers (cust_name, cust_address) VALUES 
+('Acme Corporation', '123 Business St, City, State'),
+('Tech Solutions Ltd', '456 Innovation Ave, City, State'),
+('Global Enterprises', '789 Commerce Blvd, City, State');
+
+INSERT INTO employees (emp_name, emp_pemail, emp_cemail, emp_designation, emp_exp, per_hours, emp_category, emp_pmob) VALUES 
+('John Doe', 'john.personal@email.com', 'john@company.com', 'Software Engineer', 5, 50.00, 'Technical', '+1234567890'),
+('Jane Smith', 'jane.personal@email.com', 'jane@company.com', 'Project Manager', 8, 75.00, 'Management', '+1234567891'),
+('Bob Johnson', 'bob.personal@email.com', 'bob@company.com', 'UI/UX Designer', 3, 45.00, 'Design', '+1234567892');
+
+-- Insert admin user (password: admin123)
+INSERT INTO users (user_name, user_role, password_hash, emp_id) 
+SELECT 'Admin User', 'Admin', '$2b$10$YourHashedPasswordHere', employee_id 
+FROM employees WHERE emp_name = 'Jane Smith' LIMIT 1;
+
+-- Views for reporting
+CREATE OR REPLACE VIEW project_summary AS
+SELECT 
+    p.project_id,
+    p.job_name,
+    p.pro_code->>'code' as project_code,
+    c.cust_name,
+    p.status,
+    p.p_total_cost,
+    p.p_total_hours,
+    COUNT(DISTINCT jsonb_array_elements(p.p_assigned_emp)->>'employeeId') as employee_count
+FROM projects p
+LEFT JOIN customers c ON p.customer_id = c.customer_id
+GROUP BY p.project_id, p.job_name, p.pro_code, c.cust_name, p.status, p.p_total_cost, p.p_total_hours;
+
+CREATE OR REPLACE VIEW employee_project_summary AS
+SELECT 
+    e.employee_id,
+    e.emp_name,
+    COUNT(DISTINCT p.project_id) as total_projects,
+    SUM(CASE WHEN p.status = 'Completed' THEN 1 ELSE 0 END) as completed_projects,
+    SUM(CASE WHEN p.status = 'In-progress' THEN 1 ELSE 0 END) as inprogress_projects,
+    SUM(CASE WHEN p.status = 'Open' THEN 1 ELSE 0 END) as open_projects
+FROM employees e
+LEFT JOIN projects p ON p.p_assigned_emp @> json_build_array(json_build_object('employeeId', e.employee_id::text))::jsonb
+GROUP BY e.employee_id, e.emp_name;
+
+-- Dashboard summary view
+CREATE OR REPLACE VIEW dashboard_summary AS
+SELECT 
+    (SELECT COUNT(*) FROM employees) as total_employees,
+    (SELECT COUNT(*) FROM projects) as total_projects,
+    (SELECT COUNT(*) FROM timesheets WHERE t_week_start >= date_trunc('week', CURRENT_DATE)) as timesheets_this_week,
+    (SELECT COUNT(*) FROM projects WHERE status = 'Open') as open_projects,
+    (SELECT COUNT(*) FROM projects WHERE status = 'In-progress') as inprogress_projects,
+    (SELECT COUNT(*) FROM projects WHERE status = 'Completed') as completed_projects,
+    (SELECT COUNT(*) FROM timesheets WHERE status = 'Submitted') as submitted_timesheets,
+    (SELECT COUNT(*) FROM timesheets WHERE status = 'Approved') as approved_timesheets,
+    (SELECT COUNT(*) FROM timesheets WHERE status = 'Rejected') as rejected_timesheets;
+
+
+
+
+    -- Create emp_timesheet table
+CREATE TABLE emp_timesheet (
+    timesheet_id SERIAL PRIMARY KEY,
+    employee_id INTEGER NOT NULL,
+    project_id INTEGER NOT NULL,
+    task_id INTEGER,
+    job_code VARCHAR(50),
+    week_start_date DATE NOT NULL,
+    week_end_date DATE NOT NULL,
+    monday_hours DECIMAL(4,2) DEFAULT 0.00,
+    tuesday_hours DECIMAL(4,2) DEFAULT 0.00,
+    wednesday_hours DECIMAL(4,2) DEFAULT 0.00,
+    thursday_hours DECIMAL(4,2) DEFAULT 0.00,
+    friday_hours DECIMAL(4,2) DEFAULT 0.00,
+    saturday_hours DECIMAL(4,2) DEFAULT 0.00,
+    sunday_hours DECIMAL(4,2) DEFAULT 0.00,
+    total_hours DECIMAL(5,2) GENERATED ALWAYS AS (
+        monday_hours + tuesday_hours + wednesday_hours + 
+        thursday_hours + friday_hours + saturday_hours + sunday_hours
+    ) STORED,
+    status VARCHAR(20) DEFAULT 'draft', -- draft, submitted, approved, rejected
+    submitted_at TIMESTAMP,
+    approved_by INTEGER,
+    approved_at TIMESTAMP,
+    rejection_reason TEXT,
+    rejected_at TIMESTAMP,
+    rejected_by INTEGER,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by INTEGER,
+    updated_by INTEGER,
+    
+    -- Foreign key constraints
+    CONSTRAINT fk_emp_timesheet_employee FOREIGN KEY (employee_id) REFERENCES employees(employee_id) ON DELETE CASCADE,
+    CONSTRAINT fk_emp_timesheet_project FOREIGN KEY (project_id) REFERENCES projects(project_id) ON DELETE CASCADE,
+    CONSTRAINT fk_emp_timesheet_task FOREIGN KEY (task_id) REFERENCES tasks(task_id) ON DELETE SET NULL,
+    CONSTRAINT fk_emp_timesheet_approved_by FOREIGN KEY (approved_by) REFERENCES users(user_id),
+    CONSTRAINT fk_emp_timesheet_rejected_by FOREIGN KEY (rejected_by) REFERENCES users(user_id),
+    CONSTRAINT fk_emp_timesheet_created_by FOREIGN KEY (created_by) REFERENCES users(user_id),
+    CONSTRAINT fk_emp_timesheet_updated_by FOREIGN KEY (updated_by) REFERENCES users(user_id),
+    
+    -- Unique constraint to prevent duplicate entries for same employee, project, week
+    CONSTRAINT uk_emp_timesheet_week UNIQUE (employee_id, project_id, week_start_date)
+);
+
+-- Create tasks table if it doesn't exist
+CREATE TABLE IF NOT EXISTS tasks (
+    task_id SERIAL PRIMARY KEY,
+    task_name VARCHAR(255) NOT NULL,
+    task_description TEXT,
+    is_active BOOLEAN DEFAULT true,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Create timesheet_project_access table to track employee access to projects
+CREATE TABLE timesheet_project_access (
+    access_id SERIAL PRIMARY KEY,
+    employee_id INTEGER NOT NULL,
+    project_id INTEGER NOT NULL,
+    has_access BOOLEAN DEFAULT true,
+    blocked_reason TEXT,
+    blocked_at TIMESTAMP,
+    blocked_by INTEGER,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    
+    CONSTRAINT fk_access_employee FOREIGN KEY (employee_id) REFERENCES employees(employee_id) ON DELETE CASCADE,
+    CONSTRAINT fk_access_project FOREIGN KEY (project_id) REFERENCES projects(project_id) ON DELETE CASCADE,
+    CONSTRAINT fk_access_blocked_by FOREIGN KEY (blocked_by) REFERENCES users(user_id),
+    CONSTRAINT uk_access_emp_project UNIQUE (employee_id, project_id)
+);
+
+-- Create indexes for better performance
+CREATE INDEX idx_emp_timesheet_employee ON emp_timesheet(employee_id);
+CREATE INDEX idx_emp_timesheet_project ON emp_timesheet(project_id);
+CREATE INDEX idx_emp_timesheet_week ON emp_timesheet(week_start_date, week_end_date);
+CREATE INDEX idx_emp_timesheet_status ON emp_timesheet(status);
+CREATE INDEX idx_timesheet_access_employee ON timesheet_project_access(employee_id);
+
+-- Create trigger to update updated_at timestamp
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$ language 'plpgsql';
+
+CREATE TRIGGER update_emp_timesheet_updated_at 
+    BEFORE UPDATE ON emp_timesheet 
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_timesheet_access_updated_at 
+    BEFORE UPDATE ON timesheet_project_access 
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+-- Insert sample tasks
+INSERT INTO tasks (task_name, task_description) VALUES
+('Engineering-Connection', 'Connection design and analysis'),
+('Engineering-Structural', 'Structural engineering tasks'),
+('Documentation', 'Project documentation and reports'),
+('Project Review', 'Project review and quality assurance'),
+('Customer Meeting', 'Client meetings and presentations'),
+('General Meeting', 'Team meetings and discussions'),
+('Half Day Leave', 'Half day leave (4 hours)'),
+('Full Day Leave', 'Full day leave (8 hours)'),
+('Onsite', 'Onsite work and visits'),
+('Permission', 'Permission for less than 2 hours')
+ON CONFLICT DO NOTHING;
